@@ -1,0 +1,90 @@
+# MIDNIGHT DANFO - show bible (an original series).
+# Every step (storyboard, stills, review, clips, voice) reads this file.
+
+series:
+  title: "MIDNIGHT DANFO"
+  logline: "A year after his father vanished on a night run across Lagos, sixteen-year-old Tobi wakes to find Papa's rusting yellow danfo starting by itself at midnight, and the only way to learn what happened is to ride it."
+  narrator: "Tobi himself, telling it close and low like he is still shaken, a few weeks after the first ride. The ride plays on screen under his voice."
+  tone: "Spooky, tender, suspenseful. Lagos-at-night mystery with a big heart: a son looking for his father. Entertainment first."
+  format:
+    aspect_ratio: "9:16"
+    max_seconds: 59
+    shots_per_episode: 7
+    ending: "Every episode ends on a door: one impossible image on the bus and a line that asks where it is taking him."
+
+style:
+  look: "Stylized 3D animated feature film look, expressive characters with large soulful eyes, rich saturated color, warm sodium streetlight orange against deep night blue, soft volumetric haze, cinematic shallow depth of field"
+  global_negative:
+    - "no on-screen text, no captions, no letters, no words, no logos, no watermark, no number plates with readable characters"
+    - "no split screen, no collage, no montage in a single frame"
+    - "no extra limbs, no extra fingers, no duplicated characters, no malformed anatomy"
+    - "no photoreal live-action people, no flat 2D cartoon, no anime style"
+    - "no gore, no blood, no monsters; the fear comes from light, shadow and silence"
+
+characters:
+  - id: tobi
+    name: "Tobi"
+    description: "a sixteen-year-old Nigerian boy, slim and lanky, dark brown skin, short black hair cut low, big expressive dark brown eyes, a small gap between his front teeth"
+    constant_traits: "dark brown skin, low-cut black hair, big dark brown eyes, a faded red-and-black beaded bracelet on his left wrist that was his father's"
+    eras:
+      - id: teen
+        look: "sixteen years old, an oversized faded green football jersey with no writing on it, black shorts, barefoot or in blue rubber slippers"
+        ref: refs/tobi-teen.png
+
+  - id: papa
+    name: "Papa"
+    description: "a Nigerian man in his late forties, broad-shouldered and strong, dark brown skin, a short grey-flecked beard, deep laugh lines, warm tired kind eyes"
+    constant_traits: "grey-flecked short beard, warm tired eyes, a red-and-black beaded bracelet on his left wrist, a folded white handkerchief over one shoulder"
+    eras:
+      - id: driver
+        look: "a short-sleeved blue-and-white checked shirt with the sleeves rolled, a dark flat cap, one arm resting on the open driver's window"
+        ref: refs/papa-driver.png
+
+locations:
+  - id: compound
+    description: "a crowded Lagos family compound at night, single-storey rooms with blue painted doors around a concrete yard, a plastic water tank, washing lines, and a battered yellow danfo minibus with two black stripes parked against the back wall, rust on its doors"
+    lighting: "night; one bare yellow bulb over a doorway, and the bus's own headlights when they are on"
+  - id: danfo_inside
+    description: "the inside of an old yellow danfo minibus, rows of worn brown vinyl bench seats, a cracked windscreen, a small rearview mirror, a dashboard with a faded rosary of beads hanging from the mirror"
+    lighting: "night; the soft green glow of the dashboard and orange streetlight sliding past the windows"
+  - id: lagos_road
+    description: "an empty Lagos expressway at night crossing the lagoon on a long low bridge, tall streetlights in a row, dark water on both sides, the city skyline glittering far away"
+    lighting: "night; orange sodium streetlights, the lagoon reflecting the distant city lights"
+
+voice:
+  provider: elevenlabs
+  # Pick or design a young male voice in ElevenLabs (warm, slightly husky, Nigerian
+  # English accent, teenage), copy its Voice ID and paste it here.
+  voice_id: "REPLACE_WITH_YOUR_ELEVENLABS_VOICE_ID"
+  model_id: eleven_v3
+  stability: 0.5
+  similarity_boost: 0.75
+  style: 0.5
+  use_speaker_boost: true
+  pronunciations: {}
+
+rules:
+  image:
+    - "The danfo is always the same bus: yellow, two black stripes down the sides, rust on the doors, no writing or slogans painted on it."
+    - "Tobi always wears the red-and-black beaded bracelet on his left wrist."
+    - "Every prop a character touches is visible in the frame."
+  video:
+    - "Characters stay exactly on model from the first frame to the last; no morphing."
+    - "When the bus moves on its own, the driver's seat stays empty; no hands appear on the steering wheel."
+  voice: []
+  story:
+    - "Narration describes what is on screen or Tobi's reflection, never off-screen dialogue."
+
+production:
+  backend: openrouter
+  text_model: google/gemini-2.5-flash
+  image_model: google/gemini-2.5-flash-image
+  video_model: google/veo-3.1-lite
+  video_resolution: 720p
+  higgsfield_image_model: nano_banana_pro
+  higgsfield_video_model: veo3_1_lite
+  max_rerolls: 2
+  max_slowdown: 1.25
+  elevenlabs_usd_per_1k_chars: 0.30
+  output_width: 1080
+  output_height: 1920
