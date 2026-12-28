@@ -41,3 +41,6 @@
 {"ts": 1798487141.7, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487031-47gS3h2qUAKsGqAGKf6h: actual 0.12"}
 {"ts": 1798487157.7, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487037-W0EhoIvtcNVysXe6aViy: actual 0.18"}
 {"ts": 1798487628.3, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.03883, "estimated": false, "detail": ""}
+{"ts": 1798488259.7, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.1178, "estimated": false, "detail": "3 realistic close-ups for the talking test (total from the account balance)"}
+{"ts": 1798488259.7, "provider": "openrouter", "kind": "video", "model": "heygen/avatar-iv", "usd": 0.24555, "estimated": false, "detail": "Theo talking test"}
+{"ts": 1798488259.7, "provider": "openrouter", "kind": "video", "model": "heygen/avatar-iv", "usd": 0.2703655, "estimated": false, "detail": "Clara talking test"}
