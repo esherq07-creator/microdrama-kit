@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import ai84, env, http, openrouter, timing, yamlish
+from . import ai84, dialogue, env, http, openrouter, timing, yamlish
 from .bible import BIBLE_FILE, PLACEHOLDER_VOICE, PRODUCTION_DEFAULTS, VOICE_DEFAULTS, Bible, BibleError
 from .cost import Estimate, video_clip_cost
 from .pipeline import Episode, Halt, load_board_for_dry_run
@@ -216,9 +216,25 @@ def cmd_speak(args) -> None:
     if taken and not args.force:
         raise Halt(f"{taken} already exists. Use --force to replace it, or --out for another name.")
     text = source.read_text(encoding="utf-8-sig").strip()
-    voice = {**VOICE_DEFAULTS, "voice_id": args.voice, "model_id": args.model}
-    ai84.request_body(text, voice)   # catches empty or oversized text before any cost is shown
-    usd, basis = ai84.cost_usd(len(text), args.model, PRODUCTION_DEFAULTS["ai84_usd_per_1m_credits"])
+    cast = {}
+    for item in args.voice:
+        who, _, voice_id = item.rpartition("=")
+        cast[who.strip() or dialogue.NARRATOR] = voice_id.strip()
+    voice = {**VOICE_DEFAULTS, "voice_id": cast.get(dialogue.NARRATOR), "model_id": args.model}
+    rate = PRODUCTION_DEFAULTS["ai84_usd_per_1m_credits"]
+    lines = [x for x in text.splitlines() if x.strip()]
+    conversation = None
+    if any(dialogue.speakers(x) for x in lines):
+        bad = [f"line {i}: {p}" for i, x in enumerate(lines, 1) for p in dialogue.problems(x)]
+        bad += [f"no voice for {w}: add --voice {w}=VOICE_ID" for w in
+                dict.fromkeys(w for w, _ in dialogue.turns(lines)) if not cast.get(w)]
+        if bad:
+            raise Halt("\n".join(bad))
+        conversation = ai84.dialogue_body(dialogue.turns(lines), cast, voice)
+        usd, basis = ai84.dialogue_cost_usd(conversation, rate)
+    else:
+        ai84.request_body(text, voice)   # catches empty or oversized text before any cost is shown
+        usd, basis = ai84.cost_usd(len(text), args.model, rate)
     print(f"AI84 {args.model} voiceover: about ${usd:.4f}, {basis}")
     if args.dry_run:
         print("dry run: nothing was sent and nothing was spent")
@@ -230,7 +246,7 @@ def cmd_speak(args) -> None:
             raise Halt("needs --yes to approve the spend when not run interactively")
         if input("Make this voiceover? [y/N] ").strip().lower() not in ("y", "yes"):
             raise Halt("stopped: spend not approved")
-    srt = ai84.synthesize(text, voice, out, usd)
+    srt = ai84.synthesize_dialogue(conversation, out, usd) if conversation else ai84.synthesize(text, voice, out, usd)
     print(f"wrote {out}" + (f" and {subtitles}" if srt else " (AI84 sent no subtitles)"))
 
 
@@ -319,7 +335,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("speak", help="turn any text file into an AI84 voiceover (MP3 + SRT), no series needed",
                        parents=[common])
     p.add_argument("script", help="a plain text file")
-    p.add_argument("--voice", required=True, help="voice ID (see: python3 -m mdk voices)")
+    p.add_argument("--voice", required=True, action="append", metavar="[NAME=]ID",
+                   help="voice ID (see: python3 -m mdk voices). Repeat as NAME=ID for each {name} in the script")
     p.add_argument("--model", default="eleven_v4")
     p.add_argument("--out", help="output .mp3 (default: next to the script)")
     p.add_argument("--force", action="store_true", help="replace an existing voiceover")

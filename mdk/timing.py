@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-TAG_RE = re.compile(r"\[[^\]]*\]")
+TAG_RE = re.compile(r"\[[^\]]*\]|\{[^{}]*\}")   # [audio tags] and {speaker} marks: never spoken or shown
 
 
 def strip_tags(text: str) -> str:
@@ -40,7 +40,7 @@ def join_narration(lines: list[str]) -> tuple[str, list[int]]:
 def apply_pronunciations(text: str, mapping: dict | None) -> str:
     """Respell words for the voice model only (captions keep the real spelling)."""
     for written, spoken in (mapping or {}).items():
-        text = re.sub(rf"\b{re.escape(written)}\b", spoken, text)
+        text = re.sub(rf"(\{{[^{{}}]*\}})|\b{re.escape(written)}\b", lambda m: m.group(1) or spoken, text)
     return text
 
 

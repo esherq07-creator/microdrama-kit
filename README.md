@@ -195,6 +195,21 @@ other command stays the same. Shots are timed from AI84's subtitle file, or from
 pauses in the audio if the subtitles do not match the script. AI84 takes the credits when
 a job starts, so an interrupted run picks the same job up instead of paying again.
 
+### A different voice for each character
+
+Write a character's id in curly braces before their words. Every shot starts with the
+narrator, and `{narrator}` switches back:
+
+```markdown
+narration: The door opened. {mother} [angry] Where have you been? {ben} [scared] Nowhere, Mama.
+```
+
+Give each speaking character a `voice_id` in the show bible (`voice.voice_id` stays the
+narrator's). The whole episode is still one recording, up to 100 turns. A character who
+speaks while in the shot is animated talking, but the lips are not matched to the words.
+Without a series: `speak scene.txt --voice NARRATOR_ID --voice mother=ID --voice ben=ID`.
+This has not been through a paid run yet.
+
 In a cloud session where the key is saved as a network secret for `api.ai84.pro` (header
 `xi-api-key`), set `AI84_API_KEY` to any placeholder; the real key is added on the way out.
 

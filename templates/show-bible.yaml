@@ -29,6 +29,9 @@ characters:
     name: "Hero Name"
     description: "Full physical description an image model can follow: species, build, face, coat or skin, eyes, signature item."
     constant_traits: "What never changes at any age: markings, eye color, the signature item."
+    # Give a character their own voice (needs voice.provider: ai84), then write {hero} before
+    # their words in the script. Characters without a voice_id cannot speak.
+    # voice_id: "PASTE_A_VOICE_ID"
     eras:
       # One entry per look the character has over the season. Put your own art in refs/
       # under the same name, or let `python3 -m mdk refs` generate a sheet you then approve.

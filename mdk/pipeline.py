@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import ai84, backends, cost, elevenlabs, ffmpeg, http, openrouter, review, spend, storyboard, timing
+from . import ai84, backends, cost, dialogue, elevenlabs, ffmpeg, http, openrouter, review, spend, storyboard, timing
 from .bible import Bible
 
 # Rough token budgets for the cost estimate of text steps.
@@ -105,10 +105,15 @@ class Episode:
 
     def spoken_lines(self) -> list[str]:
         pron = (self.bible.voice or {}).get("pronunciations")
-        return [timing.apply_pronunciations(s["narration"], pron) for s in self.shots()]
+        lines = [timing.apply_pronunciations(s["narration"], pron) for s in self.shots()]
+        if any(dialogue.speakers(x) for x in lines):
+            return lines
+        return [" ".join(dialogue.SPEAKER_RE.sub(" ", x).split()) if "{" in x else x for x in lines]
 
     def narration_hash(self) -> str:
-        payload = json.dumps([self.spoken_lines(), self.bible.voice.get("voice_id")])
+        parts = [self.spoken_lines(), self.bible.voice.get("voice_id")]
+        cast = {w: self.bible.voice_for(w) for line in parts[0] for w in dialogue.speakers(line)}
+        payload = json.dumps(parts + [cast] if cast else parts)
         return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
     def timings(self) -> dict | None:
@@ -191,16 +196,32 @@ class Episode:
         self.say(f"[storyboard] wrote {self.board_path.relative_to(self.series)}")
 
     # ---- voice -------------------------------------------------------------------
-    def voice_estimate(self, text: str) -> tuple[float, str]:
+    def dialogue_request(self, lines: list[str]) -> dict | None:
+        """The multi-voice request, or None when only the narrator speaks."""
+        if not any(dialogue.speakers(x) for x in lines):
+            return None
+        turns = dialogue.turns(lines)
+        try:
+            return ai84.dialogue_body(turns, {w: self.bible.voice_for(w) for w, _ in turns}, self.bible.voice)
+        except ai84.Ai84Error as e:
+            raise Halt(str(e)) from None
+
+    def voice_estimate(self, lines: list[str]) -> tuple[float, str]:
+        conversation = self.dialogue_request(lines)
+        if conversation:
+            return ai84.dialogue_cost_usd(conversation, float(self.prod["ai84_usd_per_1m_credits"]))
+        text, _ = timing.join_narration(lines)
         if self.bible.voice["provider"] == "ai84":
             return ai84.cost_usd(len(text), self.bible.voice["model_id"], float(self.prod["ai84_usd_per_1m_credits"]))
         return cost.voice_cost(len(text), float(self.prod["elevenlabs_usd_per_1k_chars"]))
 
     def _record_take(self, text: str, lines: list[str], usd: float) -> tuple[float, list[float] | None, str]:
         """Make the paid take. Returns its length, per-shot durations (or None) and the timing method."""
+        conversation = self.dialogue_request(lines)
         if self.bible.voice["provider"] == "ai84":
             try:
-                srt = ai84.synthesize(text, self.bible.voice, self.vo, usd)
+                srt = ai84.synthesize_dialogue(conversation, self.vo, usd) if conversation else \
+                    ai84.synthesize(text, self.bible.voice, self.vo, usd)
             except ai84.Ai84Error as e:
                 raise Halt(str(e)) from None
             total = ffmpeg.duration(self.vo)
@@ -226,7 +247,7 @@ class Episode:
         if guess > cap * 1.1:
             raise Halt(f"narration is about {guess:.0f}s, well over the {cap:.0f}s cap. Trim words before paying for voice.")
         est = cost.Estimate()
-        usd, basis = self.voice_estimate(text)
+        usd, basis = self.voice_estimate(lines)
         est.add("voice", f"{'AI84' if self.bible.voice['provider'] == 'ai84' else 'ElevenLabs'} {self.bible.voice['model_id']} single take", usd, basis)
         if not self.confirm(est, "narration"):
             self.say("[voice] dry run: would send the full episode narration as ONE request")
@@ -601,8 +622,7 @@ class Episode:
         if not self.board_path.is_file() and storyboard.parse_structured(self.script.read_text(), self.ep) is None:
             self._text_estimate(est, "storyboard", "script to shot list")
         if not (self.timings() and self.vo.is_file()):
-            text, _ = timing.join_narration(self.spoken_lines())
-            usd, basis = self.voice_estimate(text)
+            usd, basis = self.voice_estimate(self.spoken_lines())
             est.add("voice", "one continuous take", usd, basis)
         missing_refs = [(c, e) for c, e, p in self.refs_plan(used_only=True) if not p.is_file()]
         if missing_refs:

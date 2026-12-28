@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from mdk import ai84, cost, ffmpeg, http, review, storyboard, timing, validate, yamlish
+from mdk import ai84, cost, dialogue, ffmpeg, http, review, storyboard, timing, validate, yamlish
 from mdk.bible import Bible, BibleError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -616,6 +616,108 @@ class Ai84Tests(unittest.TestCase):
         text = (EXAMPLE / "show-bible.yaml").read_text().replace("provider: elevenlabs", "provider: ai48")
         with self.assertRaisesRegex(BibleError, "voice.provider"):
             Bible.from_text(text, EXAMPLE)
+
+
+class DialogueTests(unittest.TestCase):
+    LINES = ["The door opened. {mother} [angry] Where were you?", "{mother} Answer me! {ben} Nowhere.", "He lied."]
+
+    def bible(self, provider="ai84"):
+        text = (EXAMPLE / "show-bible.yaml").read_text().replace("provider: elevenlabs", f"provider: {provider}")
+        b = Bible.from_text(text.replace("REPLACE_WITH_YOUR_ELEVENLABS_VOICE_ID", "narr"), EXAMPLE)
+        b.data["characters"] += [{"id": "mother", "name": "Mama", "description": "d", "voice_id": "m1"},
+                                 {"id": "ben", "description": "d", "voice_id": "b1"},
+                                 {"id": "mute", "description": "d"}]
+        return b
+
+    def test_turns_join_across_lines(self):
+        self.assertEqual(dialogue.turns(self.LINES), [
+            ("narrator", "The door opened."), ("mother", "[angry] Where were you? Answer me!"),
+            ("ben", "Nowhere."), ("narrator", "He lied.")])
+        self.assertEqual(dialogue.turns(["{narrator} One.", "Two."]), [("narrator", "One. Two.")])
+
+    def test_marks_never_reach_captions_or_counts(self):
+        self.assertEqual(timing.strip_tags(self.LINES[1]), "Answer me! Nowhere.")
+        self.assertEqual(timing.spoken_words("{ben} Hi there"), 2)
+        self.assertEqual(timing.apply_pronunciations("{ben} ben", {"ben": "Behn"}), "{ben} Behn")
+
+    def test_problems(self):
+        self.assertEqual(dialogue.problems(self.LINES[0]), [])
+        for bad in ("{ben Hi", "{} Hi", "{ben}", "{ben} [sad] {mother} Hi"):
+            self.assertTrue(dialogue.problems(bad), bad)
+
+    def test_request_body(self):
+        body = ai84.dialogue_body(dialogue.turns(self.LINES), {"narrator": "n", "mother": "m", "ben": "b"},
+                                  {"model_id": "eleven_v4", "similarity_boost": 0.7})
+        self.assertEqual([(s["id"], s["voice_id"]) for s in body["speakers"]], [(1, "n"), (2, "m"), (3, "b")])
+        self.assertEqual(body["speakers"][0]["voice_settings"], {"similarity": 0.7})
+        self.assertEqual([x["speaker_id"] for x in body["inputs"]], [1, 2, 3, 1])
+        with self.assertRaises(ai84.Ai84Error):
+            ai84.dialogue_body([("a", "x")] * 101, {"a": "n"}, {})
+
+    def test_storyboard_checks_and_marks_who_talks(self):
+        def board(line, cast=()):
+            return storyboard.normalise({"shots": [{"id": "1", "visual": "v", "narration": line, "characters": list(cast)}]})
+        b = self.bible()
+        good = board("{mother} Come in.", ["mother"])
+        self.assertEqual(storyboard.validate(good, b), [])
+        self.assertTrue(good["shots"][0]["speaks"])
+        self.assertIn("Mama talks", b.motion_prompt(good["shots"][0]))
+        self.assertFalse(board("{mother} Come in.")["shots"][0]["speaks"], "she is off screen")
+        self.assertIn("no voice_id", storyboard.validate(board("{mute} Hi."), b)[0])
+        self.assertIn("unknown speaker", storyboard.validate(board("{bob} Hi."), b)[0])
+        self.assertIn("ai84", storyboard.validate(board("{mother} Hi."), self.bible("elevenlabs"))[0])
+        self.assertIn("{mother}", storyboard.llm_prompts(b, "s", "E01")[1])
+
+    def test_dropped_connection_reuses_the_same_uuid(self):
+        sent, drop = [], [True]
+
+        def fake(method, url, **kw):
+            if method == "POST":
+                sent.append(kw["body"]["client_task_uuid"])
+                if drop.pop() if drop else False:
+                    raise TimeoutError("slow")
+                return {"task_id": "t", "credit_cost": 5}
+            if "/text-to-dialogue/" in url:
+                return {"task_id": "t", "status": "done"}
+            return b"MP3" if url.endswith("/audio") else b"1\n00:00:00,000 --> 00:00:01,000\nHi\n"
+        body = ai84.dialogue_body([("a", "Hi")], {"a": "v"}, {})
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {"AI84_API_KEY": "k"}), \
+                mock.patch.object(http, "request", side_effect=fake):
+            out = Path(tmp) / "a.mp3"
+            with self.assertRaises(ai84.Ai84Error):
+                ai84.synthesize_dialogue(body, out, 0.0)
+            self.assertIn("Hi", ai84.synthesize_dialogue(body, out, 0.0))
+            self.assertEqual(out.read_bytes(), b"MP3")
+            self.assertEqual(len(list(Path(tmp).glob("*.json"))), 0)
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(len(set(sent)), 1)
+
+    def test_episode_records_a_conversation(self):
+        from mdk import spend
+        from mdk.pipeline import Episode
+        self.addCleanup(setattr, spend, "LEDGER", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "show-bible.yaml").write_text((EXAMPLE / "show-bible.yaml").read_text())
+            ep = Episode(Path(tmp), "E01", yes=True)
+            ep.bible = self.bible()
+            ep._board = {"shots": [{"id": f"0{i}", "narration": x} for i, x in enumerate(self.LINES, 1)]}
+            srt = "1\n00:00:00,000 --> 00:00:02,000\nThe door opened. Where were you?\n\n" \
+                  "2\n00:00:02,000 --> 00:00:04,000\nAnswer me! Nowhere.\n\n3\n00:00:04,000 --> 00:00:05,000\nHe lied."
+
+            ep.vo.parent.mkdir(parents=True)
+
+            def record(body, out, usd):
+                self.assertEqual(len(body["speakers"]), 3)
+                return srt
+            before = ep.narration_hash()
+            with mock.patch.object(ai84, "synthesize_dialogue", side_effect=record), \
+                    mock.patch.object(ai84, "dialogue_cost_usd", return_value=(0.0, "")), \
+                    mock.patch.object(ffmpeg, "duration", return_value=5.0), \
+                    mock.patch.object(ffmpeg, "silences", return_value=""), redirect_stdout(io.StringIO()):
+                ep.step_voice()
+            self.assertEqual(list(ep.timings()["durations"].values()), [2.0, 2.0, 1.0])
+            ep.bible.character("ben")["voice_id"] = "b2"
+            self.assertNotEqual(ep.narration_hash(), before, "recasting a voice needs a new take")
 
 
 class SrtTimingTests(unittest.TestCase):
