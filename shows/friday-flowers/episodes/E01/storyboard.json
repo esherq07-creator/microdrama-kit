@@ -28,7 +28,7 @@
         }
       ],
       "camera": "locked-off wide shot",
-      "motion": "Clara trims a stem and sighs, the fairy lights twinkle",
+      "motion": "Clara gazes at the bouquet in her hands, gently touches a petal and sighs, the fairy lights twinkle, rain runs down the window",
       "narration": "[warm] I'm Clara. I sell flowers in a tiny shop in London. [wry] Nobody ever sends them to me.",
       "speaks": false
     },
@@ -72,8 +72,8 @@
           "era": "present"
         }
       ],
-      "camera": "over-the-shoulder from behind Clara, looking out through the glass",
-      "motion": "the man walks closer through the rain, Clara presses her hand to the glass",
+      "camera": "almost still, very slow push-in toward the doorway",
+      "motion": "the man in the background walks slowly closer through the rain, his face stays hidden in shadow, Clara leans forward slightly and holds her breath",
       "narration": "[nervous] So this Friday, I waited by the door. [breathless] And there he was.",
       "speaks": false
     },
@@ -88,7 +88,7 @@
         }
       ],
       "camera": "slow push-in to a medium close-up",
-      "motion": "the umbrella lowers to reveal his face, rain falls on his curls, he smiles",
+      "motion": "rain falls on his curls and coat, he looks at the camera and his smile slowly grows, he lifts the bouquet a little; the umbrella stays closed at his side",
       "narration": "[gasps] Theo. [emotional] My Theo.",
       "speaks": false
     },
