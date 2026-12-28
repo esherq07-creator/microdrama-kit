@@ -16,7 +16,7 @@ STAGES = ("image", "video", "voice", "story")
 
 PRODUCTION_DEFAULTS = {
     "backend": "openrouter",               # openrouter | higgsfield (experimental)
-    "text_model": "google/gemini-2.5-flash",
+    "text_model": "google/gemini-3.5-flash-lite",
     "image_model": "google/gemini-2.5-flash-image",
     "video_model": "google/veo-3.1-lite",
     "video_resolution": "720p",

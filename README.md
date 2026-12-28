@@ -131,7 +131,7 @@ pipeline gets better each episode instead of repeating mistakes.
 
 ## Cost per episode
 
-With the default models (`google/gemini-2.5-flash` for text and review,
+With the default models (`google/gemini-3.5-flash-lite` for text and review,
 `google/gemini-2.5-flash-image` for stills, `google/veo-3.1-lite` at 720p with no
 generated audio for clips) the dry run of the 7-shot example prints:
 
