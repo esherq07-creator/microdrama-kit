@@ -209,8 +209,12 @@ def cmd_speak(args) -> None:
     out = Path(args.out) if args.out else source.with_suffix(".mp3")
     if out.suffix.lower() != ".mp3":
         raise Halt("--out must end in .mp3")
-    if out.exists() and not args.force:
-        raise Halt(f"{out} already exists. Use --force to replace it, or --out for another name.")
+    subtitles = out.with_suffix(".srt")
+    if subtitles.resolve() == source.resolve():
+        raise Halt(f"the new subtitles would replace {source}. Use --out to pick another name.")
+    taken = next((p for p in (out, subtitles) if p.exists()), None)
+    if taken and not args.force:
+        raise Halt(f"{taken} already exists. Use --force to replace it, or --out for another name.")
     text = source.read_text(encoding="utf-8-sig").strip()
     voice = {**VOICE_DEFAULTS, "voice_id": args.voice, "model_id": args.model}
     ai84.request_body(text, voice)   # catches empty or oversized text before any cost is shown
@@ -227,7 +231,7 @@ def cmd_speak(args) -> None:
         if input("Make this voiceover? [y/N] ").strip().lower() not in ("y", "yes"):
             raise Halt("stopped: spend not approved")
     srt = ai84.synthesize(text, voice, out, usd)
-    print(f"wrote {out}" + (f" and {out.with_suffix('.srt')}" if srt else " (AI84 sent no subtitles)"))
+    print(f"wrote {out}" + (f" and {subtitles}" if srt else " (AI84 sent no subtitles)"))
 
 
 def build_parser() -> argparse.ArgumentParser:

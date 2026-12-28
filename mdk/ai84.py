@@ -29,7 +29,7 @@ SETTINGS = {"stability": "stability", "similarity_boost": "similarity", "style":
 
 
 class Ai84Error(RuntimeError):
-    pass
+    status: int | None = None   # the HTTP status, when there was one
 
 
 def _unwrap(resp) -> dict:
@@ -91,7 +91,9 @@ def _get(path: str, *, raw: bool = False, again: str = ""):
     except (http.HttpError, urllib.error.URLError, OSError) as e:
         if getattr(e, "status", None) == 401:
             again = "The AI84_API_KEY was not accepted."
-        raise Ai84Error(f"AI84 request failed. {again}\n{e}") from None
+        err = Ai84Error(f"AI84 request failed. {again}\n{e}")
+        err.status = getattr(e, "status", None)
+        raise err from None
 
 
 def account() -> dict:
@@ -104,7 +106,7 @@ def voices(search: str = "", language: str = "", gender: str = "", limit: int = 
     return _unwrap(_get(f"/v1/shared-voices?{urllib.parse.urlencode(query)}")).get("voices") or []
 
 
-def _create(body: dict, usd: float) -> str:
+def _create(body: dict, usd: float) -> dict:
     # No retries: a server error here may come after the credits were taken.
     try:
         resp = http.request("POST", f"{BASE}/v2/text-to-speech/async", headers=_headers(), body=body,
@@ -117,6 +119,9 @@ def _create(body: dict, usd: float) -> str:
         if hint is None and e.status >= 500:
             hint = "Check https://ai84.pro/app for the job before running it again, so you do not pay twice."
         raise Ai84Error(f"AI84 did not start the voiceover. {hint or ''}\n{e}") from None
+    except OSError as e:   # includes URLError and timeouts
+        raise Ai84Error("The connection dropped while starting the voiceover, so it may have been charged. "
+                        f"Check https://ai84.pro/app before running it again.\n{e}") from None
     resp = _unwrap(resp)
     job_id = resp.get("job_id")
     if not job_id:
@@ -124,7 +129,7 @@ def _create(body: dict, usd: float) -> str:
     credits = resp.get("credit_cost")
     spend.record("ai84", "voice", body["model_id"], usd, estimated=True,
                  detail=f"{len(body['text'])} characters, {credits if credits is not None else '?'} credits")
-    return job_id
+    return {"job_id": job_id, "task_id": resp.get("task_id")}   # different ids; downloads need the task
 
 
 RESUME = "Run the same command again to pick this job up; it will not be charged twice."
@@ -144,9 +149,18 @@ def _wait(job_id: str) -> dict:
 
 def _download(job: dict, kind: str) -> bytes:
     """`kind` is audio or transcript. Goes through AI84's own host, not the signed CDN links,
-    so api.ai84.pro is the only address the kit needs to reach."""
-    task = urllib.parse.quote(str(job["task_id"]), safe="")
-    return _get(f"/v1/task/{task}/{kind}", raw=True, again=RESUME)
+    so api.ai84.pro is normally the only address the kit needs to reach."""
+    if job.get("task_id"):
+        task = urllib.parse.quote(str(job["task_id"]), safe="")
+        return _get(f"/v1/task/{task}/{kind}", raw=True, again=RESUME)
+    # A job can exist without a task. Its signed link is then the only way, and gets no key.
+    url = str(job.get(f"{kind}Url") or "")
+    if not url.startswith("https://"):
+        raise Ai84Error(f"AI84 says the job is done but gave no {kind} link")
+    try:
+        return http.request("GET", url, paid=False, timeout=300, raw=True)
+    except (http.HttpError, OSError) as e:
+        raise Ai84Error(f"The {kind} could not be downloaded. {RESUME}\n{e}") from None
 
 
 def synthesize(text: str, voice: dict, out_mp3: Path, usd: float) -> str | None:
@@ -157,17 +171,22 @@ def synthesize(text: str, voice: dict, out_mp3: Path, usd: float) -> str | None:
     out_mp3.parent.mkdir(parents=True, exist_ok=True)
     saved = json.loads(pending.read_text()) if pending.is_file() else {}
     if saved.get("request") == fingerprint:
-        job_id = saved["job_id"]
-        print(f"[ai84] picking up job {job_id}, already paid for", flush=True)
+        print(f"[ai84] picking up job {saved['job_id']}, already paid for", flush=True)
     else:
-        job_id = _create(body, usd)
-        pending.write_text(json.dumps({"job_id": job_id, "request": fingerprint}))
-    job = _wait(job_id)
+        saved = {**_create(body, usd), "request": fingerprint}
+        pending.write_text(json.dumps(saved))
+    try:
+        job = _wait(saved["job_id"])
+    except Ai84Error as e:
+        if e.status == 404:   # deleted, or made with another account's key: it can never be resumed
+            pending.unlink(missing_ok=True)
+            raise Ai84Error("AI84 no longer has this job. Running the command again starts, and pays for, "
+                            "a new one.") from None
+        raise
+    job["task_id"] = job.get("task_id") or saved.get("task_id")
     if job["status"] == "failed":
         pending.unlink(missing_ok=True)
         raise Ai84Error(f"AI84 could not make this voiceover: {job.get('errorMessage') or 'no reason given'}")
-    if not job.get("task_id"):
-        raise Ai84Error("AI84 says the job is done but gave no task id to download it with")
     audio = _download(job, "audio")
     if not audio:
         raise Ai84Error(f"AI84's audio file was empty. {RESUME}")

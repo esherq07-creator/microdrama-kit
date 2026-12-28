@@ -506,8 +506,10 @@ class Ai84Tests(unittest.TestCase):
     def fake(self, method, url, **kw):
         self.calls.append((method, url, kw))
         if url.endswith("/v2/text-to-speech/async"):
-            return {"job_id": "job-1", "credit_cost": 9}
+            return {"job_id": "job-1", "task_id": "task-1", "credit_cost": 9}
         if "/async/job-1" in url:
+            if self.job is None:
+                raise http.HttpError(404, "Job not found", url)
             return {"job": self.job}
         return b"MP3" if url.endswith("/v1/task/task-1/audio") else b"1\n00:00:00,000 --> 00:00:01,000\nHi there\n"
 
@@ -536,6 +538,33 @@ class Ai84Tests(unittest.TestCase):
         self.assertEqual(len(self.paid()), 1)
         ai84.synthesize("Different words", self.VOICE, self.out, 0.0)
         self.assertEqual(len(self.paid()), 2)
+
+    def test_job_that_is_gone_is_forgotten(self):
+        self.job = None
+        with self.assertRaisesRegex(ai84.Ai84Error, "no longer has this job"):
+            ai84.synthesize("Hi there", self.VOICE, self.out, 0.0)
+        self.assertFalse(self.out.with_suffix(".ai84-job.json").exists())
+
+    def test_job_without_a_task_downloads_the_signed_link_without_the_key(self):
+        job = {"audioUrl": "https://cdn.test/a.mp3"}
+        self.assertTrue(ai84._download(job, "audio"))
+        self.assertNotIn("headers", self.calls[-1][2])
+        with self.assertRaises(ai84.Ai84Error):
+            ai84._download(job, "transcript")
+
+    def test_dropped_connection_on_create_warns_about_the_charge(self):
+        with mock.patch.object(http, "request", side_effect=TimeoutError("slow")), \
+                self.assertRaisesRegex(ai84.Ai84Error, "may have been charged"):
+            ai84.synthesize("Hi there", self.VOICE, self.out, 0.0)
+
+    def test_speak_never_overwrites_its_own_srt_source(self):
+        from contextlib import redirect_stderr
+        from mdk.cli import main
+        script = self.out.parent.parent / "s.srt"
+        script.write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n")
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["speak", str(script), "--voice", "v1", "--yes", "--force"]), 2)
+        self.assertEqual(self.calls, [])
 
     def test_estimate_reads_the_live_envelope_and_falls_back(self):
         with mock.patch.object(http, "request", return_value={"success": True, "data": {"cost": 1150}}):
