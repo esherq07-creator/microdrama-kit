@@ -278,7 +278,9 @@ class Episode:
             prompt = (f"Character reference sheet, one full-body figure standing, front three-quarter view, "
                       f"plain neutral grey studio backdrop, even soft light, vertical 9:16. Look: {style.get('look', '')}. "
                       f"{self.bible.character_lock(c['id'], e.get('id') if e else None)} "
-                      f"Avoid: {'; '.join(self.bible.negatives('image'))}.")
+                      f"Avoid: {'; '.join(self.bible.negatives('image'))}. "
+                      f"The look describes the character only: the backdrop is one flat, empty grey, "
+                      f"with no scenery, street, weather, bokeh or light spots.")
             if first:
                 prompt += " Same individual as the reference image, same face and markings, only the era changes."
             self.backend.generate_image(prompt, [first] if first else [], p)
