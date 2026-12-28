@@ -45,3 +45,4 @@
 {"ts": 1798488259.7, "provider": "openrouter", "kind": "video", "model": "heygen/avatar-iv", "usd": 0.24555, "estimated": false, "detail": "Theo talking test"}
 {"ts": 1798488259.7, "provider": "openrouter", "kind": "video", "model": "heygen/avatar-iv", "usd": 0.2703655, "estimated": false, "detail": "Clara talking test"}
 {"ts": 1798488389.0, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.039, "estimated": true, "detail": "new realistic Clara"}
+{"ts": 1798488488.0, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.39, "estimated": true, "detail": "10 scene pictures for the talking episode"}
