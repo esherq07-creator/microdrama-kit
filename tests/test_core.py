@@ -640,6 +640,15 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(timing.spoken_words("{ben} Hi there"), 2)
         self.assertEqual(timing.apply_pronunciations("{ben} ben", {"ben": "Behn"}), "{ben} Behn")
 
+    def test_timing_from_the_gaps_between_turns(self):
+        gaps = [(0.9, 1.1), (3.9, 4.1), (4.9, 5.1)]
+        self.assertEqual(dialogue.turn_durations(gaps, 4, 7.0), [1.0, 3.0, 1.0, 2.0])
+        self.assertEqual(dialogue.turn_durations(gaps + [(6.8, 7.0)], 4, 7.0), [1.0, 3.0, 1.0, 2.0], "tail silence")
+        self.assertIsNone(dialogue.turn_durations(gaps, 3, 7.0))
+        # Mother's one turn runs over lines 1 and 2 and is split at her pause at 3.0s.
+        self.assertEqual(dialogue.line_durations(self.LINES, [1.0, 3.0, 1.0, 2.0], gaps + [(2.9, 3.1)]),
+                         [3.0, 2.0, 2.0])
+
     def test_problems(self):
         self.assertEqual(dialogue.problems(self.LINES[0]), [])
         for bad in ("{ben Hi", "{} Hi", "{ben}", "{ben} [sad] {mother} Hi"):
@@ -686,7 +695,7 @@ class DialogueTests(unittest.TestCase):
             out = Path(tmp) / "a.mp3"
             with self.assertRaises(ai84.Ai84Error):
                 ai84.synthesize_dialogue(body, out, 0.0)
-            self.assertIn("Hi", ai84.synthesize_dialogue(body, out, 0.0))
+            ai84.synthesize_dialogue(body, out, 0.0)
             self.assertEqual(out.read_bytes(), b"MP3")
             self.assertEqual(len(list(Path(tmp).glob("*.json"))), 0)
         self.assertEqual(len(sent), 2)
@@ -701,21 +710,24 @@ class DialogueTests(unittest.TestCase):
             ep = Episode(Path(tmp), "E01", yes=True)
             ep.bible = self.bible()
             ep._board = {"shots": [{"id": f"0{i}", "narration": x} for i, x in enumerate(self.LINES, 1)]}
-            srt = "1\n00:00:00,000 --> 00:00:02,000\nThe door opened. Where were you?\n\n" \
-                  "2\n00:00:02,000 --> 00:00:04,000\nAnswer me! Nowhere.\n\n3\n00:00:04,000 --> 00:00:05,000\nHe lied."
+            gaps = "".join(f"silence_start: {a}\nsilence_end: {a + 0.3} | x\n" for a in (0.85, 2.85, 3.85))
 
             ep.vo.parent.mkdir(parents=True)
 
             def record(body, out, usd):
                 self.assertEqual(len(body["speakers"]), 3)
-                return srt
             before = ep.narration_hash()
             with mock.patch.object(ai84, "synthesize_dialogue", side_effect=record), \
                     mock.patch.object(ai84, "dialogue_cost_usd", return_value=(0.0, "")), \
                     mock.patch.object(ffmpeg, "duration", return_value=5.0), \
-                    mock.patch.object(ffmpeg, "silences", return_value=""), redirect_stdout(io.StringIO()):
+                    mock.patch.object(ffmpeg, "turn_gaps", return_value=gaps), \
+                    mock.patch.object(ffmpeg, "silences", return_value=gaps.replace("0.85", "1.9", 1)), \
+                    redirect_stdout(io.StringIO()):
                 ep.step_voice()
-            self.assertEqual(list(ep.timings()["durations"].values()), [2.0, 2.0, 1.0])
+            t = ep.timings()
+            self.assertEqual(t["method"], "ai84-turns")
+            self.assertEqual(list(t["durations"].values())[2], 1.0)
+            self.assertAlmostEqual(sum(t["durations"].values()), 5.0)
             ep.bible.character("ben")["voice_id"] = "b2"
             self.assertNotEqual(ep.narration_hash(), before, "recasting a voice needs a new take")
 

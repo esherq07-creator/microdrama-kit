@@ -220,11 +220,18 @@ class Episode:
         conversation = self.dialogue_request(lines)
         if self.bible.voice["provider"] == "ai84":
             try:
-                srt = ai84.synthesize_dialogue(conversation, self.vo, usd) if conversation else \
-                    ai84.synthesize(text, self.bible.voice, self.vo, usd)
+                if conversation:
+                    ai84.synthesize_dialogue(conversation, self.vo, usd)
+                else:
+                    srt = ai84.synthesize(text, self.bible.voice, self.vo, usd)
             except ai84.Ai84Error as e:
                 raise Halt(str(e)) from None
             total = ffmpeg.duration(self.vo)
+            if conversation:
+                per_turn = dialogue.turn_durations(timing.parse_silencedetect(ffmpeg.turn_gaps(self.vo)),
+                                                   len(conversation["inputs"]), total)
+                silences = timing.parse_silencedetect(ffmpeg.silences(self.vo))
+                return total, per_turn and dialogue.line_durations(lines, per_turn, silences), "ai84-turns"
             if not srt:
                 return total, None, "ai84-subtitles"
             silences = timing.parse_silencedetect(ffmpeg.silences(self.vo))

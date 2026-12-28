@@ -195,7 +195,7 @@ def dialogue_body(turns: list[tuple[str, str]], voice_ids: dict[str, str], voice
         speakers.append({"id": n, **{k: single[k] for k in ("voice_id", "model_id", "voice_settings")}})
     return {"provider": "elevenlabs", "speakers": speakers,
             "inputs": [{"speaker_id": numbers[who], "text": text} for who, text in turns],
-            "pause_between_turns_ms": TURN_PAUSE_MS, "output_format": "mp3_44100_128", "with_transcript": True}
+            "pause_between_turns_ms": TURN_PAUSE_MS, "output_format": "mp3_44100_128"}
 
 
 def dialogue_cost_usd(body: dict, usd_per_1m_credits: float) -> tuple[float, str]:
@@ -223,12 +223,13 @@ def _create_dialogue(body: dict, usd: float) -> dict:
 
 def _wait_dialogue(task_id: str) -> dict:
     job = _poll(f"/v2/text-to-dialogue/async/{urllib.parse.quote(task_id, safe='')}", lambda r: r)
-    return {**job, "task_id": task_id, "errorMessage": job.get("error_message"), "transcriptUrl": "ask"}
+    return {**job, "task_id": task_id, "errorMessage": job.get("error_message")}
 
 
-def synthesize_dialogue(body: dict, out_mp3: Path, usd: float) -> str | None:
-    """Several voices in one recording. Same outputs and resume behaviour as synthesize()."""
-    return _produce(body, out_mp3, usd, _create_dialogue, _wait_dialogue, idempotent=True)
+def synthesize_dialogue(body: dict, out_mp3: Path, usd: float) -> None:
+    """Several voices in one recording, resumed like synthesize(). AI84 makes no subtitles for
+    these, whatever its docs say; timing comes from the gaps between turns instead."""
+    _produce(body, out_mp3, usd, _create_dialogue, _wait_dialogue, idempotent=True)
 
 
 def _produce(body: dict, out_mp3: Path, usd: float, create, wait, idempotent: bool = False) -> str | None:

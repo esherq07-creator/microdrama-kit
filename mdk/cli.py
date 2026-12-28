@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import ai84, dialogue, env, http, openrouter, timing, yamlish
+from . import ai84, dialogue, env, ffmpeg, http, openrouter, timing, yamlish
 from .bible import BIBLE_FILE, PLACEHOLDER_VOICE, PRODUCTION_DEFAULTS, VOICE_DEFAULTS, Bible, BibleError
 from .cost import Estimate, video_clip_cost
 from .pipeline import Episode, Halt, load_board_for_dry_run
@@ -246,8 +246,23 @@ def cmd_speak(args) -> None:
             raise Halt("needs --yes to approve the spend when not run interactively")
         if input("Make this voiceover? [y/N] ").strip().lower() not in ("y", "yes"):
             raise Halt("stopped: spend not approved")
-    srt = ai84.synthesize_dialogue(conversation, out, usd) if conversation else ai84.synthesize(text, voice, out, usd)
-    print(f"wrote {out}" + (f" and {subtitles}" if srt else " (AI84 sent no subtitles)"))
+    if conversation:
+        ai84.synthesize_dialogue(conversation, out, usd)
+        srt = _dialogue_subtitles(out, [t for _, t in dialogue.turns(lines)])
+        if srt:
+            subtitles.write_text(srt, encoding="utf-8")
+    else:
+        srt = ai84.synthesize(text, voice, out, usd)
+    print(f"wrote {out}" + (f" and {subtitles}" if srt else " (no subtitles for this one)"))
+
+
+def _dialogue_subtitles(mp3: Path, said: list[str]) -> str | None:
+    """Subtitles for a conversation, timed from the gaps between its turns."""
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        return None
+    per_turn = dialogue.turn_durations(timing.parse_silencedetect(ffmpeg.turn_gaps(mp3)), len(said),
+                                       ffmpeg.duration(mp3))
+    return timing.to_srt(timing.caption_chunks(said, per_turn, max_words=7)) if per_turn else None
 
 
 def build_parser() -> argparse.ArgumentParser:

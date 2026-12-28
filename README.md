@@ -208,7 +208,8 @@ Give each speaking character a `voice_id` in the show bible (`voice.voice_id` st
 narrator's). The whole episode is still one recording, up to 100 turns. A character who
 speaks while in the shot is animated talking, but the lips are not matched to the words.
 Without a series: `speak scene.txt --voice NARRATOR_ID --voice mother=ID --voice ben=ID`.
-This has not been through a paid run yet.
+A three-voice scene has been through a paid run. AI84 sends no subtitles for conversations, so
+shots and subtitles are timed from the exact gaps it leaves between speakers.
 
 In a cloud session where the key is saved as a network secret for `api.ai84.pro` (header
 `xi-api-key`), set `AI84_API_KEY` to any placeholder; the real key is added on the way out.

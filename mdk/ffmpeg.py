@@ -173,6 +173,14 @@ def black_bands(image: Path) -> bool:
     return has_black_bands(ymax)
 
 
+def turn_gaps(audio: Path) -> str:
+    """silencedetect output for the digital silence AI84 inserts between turns. Pauses in
+    speech keep some room tone, so at -90 dB only the inserted 300 ms gaps are left."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(audio), "-af",
+                        "silencedetect=noise=-90dB:d=0.28", "-f", "null", "-"], capture_output=True, text=True)
+    return r.stderr
+
+
 def silences(audio: Path) -> str:
     r = subprocess.run(silencedetect_cmd(audio), capture_output=True, text=True)
     return r.stderr
