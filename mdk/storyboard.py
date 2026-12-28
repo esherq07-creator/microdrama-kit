@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import timing
+from . import dialogue, timing
 from .bible import Bible
 
 FIELDS = ("visual", "location", "characters", "camera", "motion", "narration", "speaks")
@@ -55,6 +55,17 @@ def parse_structured(script: str, episode: str) -> dict | None:
     return {"episode": episode, "title": title_m.group(1).strip() if title_m else episode, "shots": shots}
 
 
+def _voice_rules(bible: Bible) -> str:
+    voiced = [c["id"] for c in bible.characters if c.get("voice_id")] if bible.voice["provider"] == "ai84" else []
+    if not voiced:
+        return ""
+    return (f"Characters who can speak their own lines: {', '.join(voiced)}. Inside narration, write a character's id in "
+            f"curly braces before their words, and {{narrator}} to switch back, for example "
+            f"\"The door opened. {{{voiced[0]}}} [angry] Who is there? {{narrator}} Nobody answered.\" "
+            "Every shot's narration starts with the narrator unless it opens with a mark. When the script has spoken "
+            "lines for these characters, give them those lines, with the speaker visible in the shot.\n")
+
+
 def llm_prompts(bible: Bible, script: str, episode: str) -> tuple[str, str]:
     fmt = bible.format
     max_words = int(float(fmt["max_seconds"]) * 2.4)
@@ -75,6 +86,7 @@ Characters (use these ids exactly):
 Locations (use these ids or null):
 {locs or '- none defined'}
 
+{_voice_rules(bible)}
 Rules for the shot list:
 - {fmt['shots_per_episode']} shots (5 to 9 is fine if the story needs it). One idea per shot; the picture changes every shot.
 - The whole episode is ONE continuous narration. Total spoken words at most {max_words} so it lands under {fmt['max_seconds']} seconds.
@@ -118,6 +130,14 @@ def validate(board: dict, bible: Bible) -> list[str]:
         for tag in re.findall(r"\[[^\]]*\]", s.get("narration", "")):
             if not TAG_OK.match(tag):
                 problems.append(f"shot {sid}: odd audio tag {tag}")
+        problems += [f"shot {sid}: {p}" for p in dialogue.problems(s.get("narration", ""))]
+        for who in dialogue.speakers(s.get("narration", "")):
+            if bible.voice["provider"] != "ai84":
+                problems.append(f"shot {sid}: {{{who}}} speaks, but character voices need voice.provider: ai84")
+            elif who not in known_chars:
+                problems.append(f"shot {sid}: unknown speaker {{{who}}}")
+            elif not bible.voice_for(who):
+                problems.append(f"shot {sid}: {{{who}}} speaks but has no voice_id in the show bible")
         if re.search(r"\d", timing.strip_tags(s.get("narration", ""))):
             problems.append(f"shot {sid}: spell out numbers in narration")
         for cast in s.get("characters") or []:
@@ -146,7 +166,8 @@ def normalise(board: dict) -> dict:
         for c in s["characters"]:
             if c.get("era") in ("null", ""):
                 c["era"] = None
-        s["speaks"] = bool(s.get("speaks"))
+        on_screen = {c["id"] for c in s["characters"]}
+        s["speaks"] = bool(s.get("speaks")) or any(w in on_screen for w in dialogue.speakers(s.get("narration") or ""))
     return board
 
 

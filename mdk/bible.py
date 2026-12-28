@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import yamlish
+from . import dialogue, yamlish
 
 BIBLE_FILE = "show-bible.yaml"
 LEARNED_FILE = "learned-rules.yaml"   # written by `mdk learn`, merged into rules at load
@@ -190,6 +190,13 @@ class Bible:
         names = ", ".join(self.character(c["id"]).get("name", c["id"]) for c in cast)
         return f"The only characters in this shot: {names}. No other animals, creatures or people."
 
+    def voice_for(self, speaker: str) -> str | None:
+        """The voice ID for a speaker: a character's own voice_id, or the narrator's."""
+        for c in self.characters:
+            if c["id"] == speaker:
+                return c.get("voice_id")
+        return self.voice.get("voice_id") if speaker == dialogue.NARRATOR else None
+
     # -- prompt building -------------------------------------------------------
     def character_lock(self, cid: str, era_id: str | None) -> str:
         c = self.character(cid)
@@ -235,6 +242,13 @@ class Bible:
                           f"{self.character(cast['id'])['description']}.")
         if not shot.get("speaks"):
             chunks.append("Nobody talks, mouths stay closed, no lip movement.")
+        else:
+            in_shot = {c["id"] for c in shot.get("characters") or []}
+            talking = [self.character(w).get("name", w) for w in dialogue.speakers(shot.get("narration", ""))
+                       if w in in_shot]
+            if talking:
+                chunks.append(f"{' and '.join(talking)} talks with natural mouth movement; everyone else keeps "
+                              "their mouth closed.")
         chunks.append(self.cast_line(shot))
         rules = self.rules("video", shot)
         if rules:

@@ -42,6 +42,9 @@ This repo makes animated vertical micro-drama episodes. You drive it with
 `python3 -m mdk speak FILE --voice ID` turns a text file into an MP3 and SRT through AI84.
 It is a paid step: show the `--dry-run` price first and add `--yes` only after they agree.
 
+Several voices: `{character_id}` before a character's words switches to their voice, in
+episode scripts and in `speak` files. See "A different voice for each character" in `README.md`.
+
 ## When the user corrects something
 
 Turn it into a rule so it never happens again:

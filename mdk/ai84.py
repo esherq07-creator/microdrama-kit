@@ -1,4 +1,4 @@
-"""AI84.pro narration: one continuous take, made as an asynchronous job.
+"""AI84.pro voices: one continuous take or a conversation, made as an asynchronous job.
 
 AI84 resells ElevenLabs voices behind its own API and credits. The flow is: create a
 job (credits are taken at that moment), poll it for free, then download an MP3 and an
@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import uuid
 import urllib.error
 import urllib.parse
 from pathlib import Path
@@ -21,6 +22,8 @@ from . import env, http, spend
 
 BASE = "https://api.ai84.pro"
 MAX_CHARS = 1_000_000
+MAX_TURNS, MAX_TURN_CHARS = 100, 10_000   # per conversation
+TURN_PAUSE_MS = 300
 POLL_SECONDS = 3
 WAIT_SECONDS = 900
 # AI84's names for the settings the show bible keeps under their ElevenLabs names.
@@ -106,10 +109,10 @@ def voices(search: str = "", language: str = "", gender: str = "", limit: int = 
     return _unwrap(_get(f"/v1/shared-voices?{urllib.parse.urlencode(query)}")).get("voices") or []
 
 
-def _create(body: dict, usd: float) -> dict:
+def _start(path: str, body: dict) -> dict:
     # No retries: a server error here may come after the credits were taken.
     try:
-        resp = http.request("POST", f"{BASE}/v2/text-to-speech/async", headers=_headers(), body=body,
+        resp = http.request("POST", f"{BASE}{path}", headers=_headers(), body=body,
                             paid=True, timeout=120, retries=0)
     except http.HttpError as e:
         hint = {401: "The AI84_API_KEY in .env was not accepted.",
@@ -122,7 +125,11 @@ def _create(body: dict, usd: float) -> dict:
     except OSError as e:   # includes URLError and timeouts
         raise Ai84Error("The connection dropped while starting the voiceover, so it may have been charged. "
                         f"Check https://ai84.pro/app before running it again.\n{e}") from None
-    resp = _unwrap(resp)
+    return _unwrap(resp)
+
+
+def _create(body: dict, usd: float) -> dict:
+    resp = _start("/v2/text-to-speech/async", body)
     job_id = resp.get("job_id")
     if not job_id:
         raise Ai84Error("AI84 returned no job_id. Check https://ai84.pro/app before running it again.")
@@ -136,11 +143,14 @@ RESUME = "Run the same command again to pick this job up; it will not be charged
 
 
 def _wait(job_id: str) -> dict:
-    path = f"/v2/text-to-speech/async/{urllib.parse.quote(job_id, safe='')}"
+    return _poll(f"/v2/text-to-speech/async/{urllib.parse.quote(job_id, safe='')}", lambda r: r.get("job") or {})
+
+
+def _poll(path: str, pick) -> dict:
     deadline = time.monotonic() + WAIT_SECONDS
     while True:
-        job = _unwrap(_get(path, again=RESUME)).get("job") or {}
-        if job.get("status") in ("done", "failed"):
+        job = pick(_unwrap(_get(path, again=RESUME)))
+        if job.get("status") in ("done", "failed", "error", "cancelled", "expired"):
             return job
         if time.monotonic() >= deadline:
             raise Ai84Error(f"AI84 is still working after {WAIT_SECONDS // 60} minutes. {RESUME}")
@@ -164,19 +174,81 @@ def _download(job: dict, kind: str) -> bytes:
 
 
 def synthesize(text: str, voice: dict, out_mp3: Path, usd: float) -> str | None:
-    """Write the take to out_mp3 and its subtitles next to it. Returns the SRT text (or None)."""
-    body = request_body(text, voice)
+    """One voice. Writes the take to out_mp3 and its subtitles next to it. Returns the SRT text (or None)."""
+    return _produce(request_body(text, voice), out_mp3, usd, _create, _wait)
+
+
+# ---- several voices in one recording ---------------------------------------------------
+def dialogue_body(turns: list[tuple[str, str]], voice_ids: dict[str, str], voice: dict) -> dict:
+    """`voice_ids` maps each speaker to a voice; `voice` holds the shared model and settings."""
+    if not 1 <= len(turns) <= MAX_TURNS:
+        raise Ai84Error(f"the conversation has {len(turns)} turns; AI84 takes 1 to {MAX_TURNS} per recording")
+    long = next((who for who, text in turns if len(text) > MAX_TURN_CHARS), None)
+    if long:
+        raise Ai84Error(f"{long} has a turn over {MAX_TURN_CHARS} characters; split it up")
+    numbers: dict[str, int] = {}
+    for who, _ in turns:
+        numbers.setdefault(who, len(numbers) + 1)
+    speakers = []
+    for who, n in numbers.items():
+        single = request_body("x", {**voice, "voice_id": voice_ids.get(who)})   # same checks and names as one voice
+        speakers.append({"id": n, **{k: single[k] for k in ("voice_id", "model_id", "voice_settings")}})
+    return {"provider": "elevenlabs", "speakers": speakers,
+            "inputs": [{"speaker_id": numbers[who], "text": text} for who, text in turns],
+            "pause_between_turns_ms": TURN_PAUSE_MS, "output_format": "mp3_44100_128", "with_transcript": True}
+
+
+def dialogue_cost_usd(body: dict, usd_per_1m_credits: float) -> tuple[float, str]:
+    characters = sum(len(x["text"]) for x in body["inputs"])
+    try:
+        resp = http.request("POST", f"{BASE}/v2/text-to-dialogue/estimate", body=body, paid=False,
+                            timeout=10, retries=0)
+        credits, source = int(_unwrap(resp)["estimated_cost"]), "live AI84 price"
+    except (http.HttpError, OSError, KeyError, TypeError, ValueError):
+        credits, source = -(-characters * 115 // 100), "guess: 1.15 credits per character, live price unavailable"
+    return round(credits / 1e6 * usd_per_1m_credits, 4), \
+        f"{credits:,} credits for {characters} characters, {len(body['speakers'])} voices ({source})"
+
+
+def _create_dialogue(body: dict, usd: float) -> dict:
+    # The body carries client_task_uuid: sending it again returns the same job, not a second charge.
+    resp = _start("/v2/text-to-dialogue/async", body)
+    if not resp.get("task_id"):
+        raise Ai84Error("AI84 returned no task_id. Check https://ai84.pro/app before running it again.")
+    credits = resp.get("credit_cost")
+    spend.record("ai84", "voice", body["speakers"][0]["model_id"], usd, estimated=True,
+                 detail=f"{len(body['speakers'])} voices, {credits if credits is not None else '?'} credits")
+    return {"job_id": resp["task_id"], "task_id": resp["task_id"]}
+
+
+def _wait_dialogue(task_id: str) -> dict:
+    job = _poll(f"/v2/text-to-dialogue/async/{urllib.parse.quote(task_id, safe='')}", lambda r: r)
+    return {**job, "task_id": task_id, "errorMessage": job.get("error_message"), "transcriptUrl": "ask"}
+
+
+def synthesize_dialogue(body: dict, out_mp3: Path, usd: float) -> str | None:
+    """Several voices in one recording. Same outputs and resume behaviour as synthesize()."""
+    return _produce(body, out_mp3, usd, _create_dialogue, _wait_dialogue, idempotent=True)
+
+
+def _produce(body: dict, out_mp3: Path, usd: float, create, wait, idempotent: bool = False) -> str | None:
     fingerprint = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
     pending = out_mp3.with_suffix(".ai84-job.json")
     out_mp3.parent.mkdir(parents=True, exist_ok=True)
     saved = json.loads(pending.read_text()) if pending.is_file() else {}
-    if saved.get("request") == fingerprint:
+    if saved.get("request") != fingerprint:
+        saved = {"request": fingerprint}
+    if saved.get("job_id"):
         print(f"[ai84] picking up job {saved['job_id']}, already paid for", flush=True)
     else:
-        saved = {**_create(body, usd), "request": fingerprint}
+        if idempotent:   # keep the id before sending, so a retry after a dropped connection reuses it
+            saved.setdefault("uuid", str(uuid.uuid4()))
+            pending.write_text(json.dumps(saved))
+            body = {**body, "client_task_uuid": saved["uuid"]}
+        saved.update(create(body, usd))
         pending.write_text(json.dumps(saved))
     try:
-        job = _wait(saved["job_id"])
+        job = wait(saved["job_id"])
     except Ai84Error as e:
         if e.status == 404:   # deleted, or made with another account's key: it can never be resumed
             pending.unlink(missing_ok=True)
@@ -184,7 +256,7 @@ def synthesize(text: str, voice: dict, out_mp3: Path, usd: float) -> str | None:
                             "a new one.") from None
         raise
     job["task_id"] = job.get("task_id") or saved.get("task_id")
-    if job["status"] == "failed":
+    if job["status"] != "done":
         pending.unlink(missing_ok=True)
         raise Ai84Error(f"AI84 could not make this voiceover: {job.get('errorMessage') or 'no reason given'}")
     audio = _download(job, "audio")
