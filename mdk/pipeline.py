@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import backends, cost, elevenlabs, ffmpeg, http, openrouter, review, spend, storyboard, timing
+from . import ai84, backends, cost, elevenlabs, ffmpeg, http, openrouter, review, spend, storyboard, timing
 from .bible import Bible
 
 # Rough token budgets for the cost estimate of text steps.
@@ -191,6 +191,29 @@ class Episode:
         self.say(f"[storyboard] wrote {self.board_path.relative_to(self.series)}")
 
     # ---- voice -------------------------------------------------------------------
+    def voice_estimate(self, text: str) -> tuple[float, str]:
+        if self.bible.voice["provider"] == "ai84":
+            return ai84.cost_usd(len(text), self.bible.voice["model_id"], float(self.prod["ai84_usd_per_1m_credits"]))
+        return cost.voice_cost(len(text), float(self.prod["elevenlabs_usd_per_1k_chars"]))
+
+    def _record_take(self, text: str, lines: list[str], usd: float) -> tuple[float, list[float] | None, str]:
+        """Make the paid take. Returns its length, per-shot durations (or None) and the timing method."""
+        if self.bible.voice["provider"] == "ai84":
+            try:
+                srt = ai84.synthesize(text, self.bible.voice, self.vo, usd)
+            except ai84.Ai84Error as e:
+                raise Halt(str(e)) from None
+            total = ffmpeg.duration(self.vo)
+            if not srt:
+                return total, None, "ai84-subtitles"
+            silences = timing.parse_silencedetect(ffmpeg.silences(self.vo))
+            return total, timing.blocks_from_srt(timing.parse_srt(srt), lines, total, silences), "ai84-subtitles"
+        alignment = elevenlabs.synthesize(text, self.bible.voice, self.vo,
+                                          float(self.prod["elevenlabs_usd_per_1k_chars"]))
+        total = ffmpeg.duration(self.vo)
+        return total, timing.blocks_from_alignment(alignment, lines, total) if alignment else None, \
+            "elevenlabs-timestamps"
+
     def step_voice(self) -> None:
         lines = self.spoken_lines()
         text, _ = timing.join_narration(lines)
@@ -203,16 +226,12 @@ class Episode:
         if guess > cap * 1.1:
             raise Halt(f"narration is about {guess:.0f}s, well over the {cap:.0f}s cap. Trim words before paying for voice.")
         est = cost.Estimate()
-        usd, basis = cost.voice_cost(len(text), float(self.prod["elevenlabs_usd_per_1k_chars"]))
-        est.add("voice", f"ElevenLabs {self.bible.voice['model_id']} single take", usd, basis)
+        usd, basis = self.voice_estimate(text)
+        est.add("voice", f"{'AI84' if self.bible.voice['provider'] == 'ai84' else 'ElevenLabs'} {self.bible.voice['model_id']} single take", usd, basis)
         if not self.confirm(est, "narration"):
             self.say("[voice] dry run: would send the full episode narration as ONE request")
             return
-        alignment = elevenlabs.synthesize(text, self.bible.voice, self.vo,
-                                          float(self.prod["elevenlabs_usd_per_1k_chars"]))
-        total = ffmpeg.duration(self.vo)
-        durations = timing.blocks_from_alignment(alignment or {}, lines, total) if alignment else None
-        method = "elevenlabs-timestamps"
+        total, durations, method = self._record_take(text, lines, usd)
         if durations is None:
             durations = timing.blocks_from_silences(timing.parse_silencedetect(ffmpeg.silences(self.vo)), lines, total)
             method = "silencedetect"
@@ -583,7 +602,7 @@ class Episode:
             self._text_estimate(est, "storyboard", "script to shot list")
         if not (self.timings() and self.vo.is_file()):
             text, _ = timing.join_narration(self.spoken_lines())
-            usd, basis = cost.voice_cost(len(text), float(self.prod["elevenlabs_usd_per_1k_chars"]))
+            usd, basis = self.voice_estimate(text)
             est.add("voice", "one continuous take", usd, basis)
         missing_refs = [(c, e) for c, e, p in self.refs_plan(used_only=True) if not p.is_file()]
         if missing_refs:

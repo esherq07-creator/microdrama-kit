@@ -45,7 +45,9 @@ locations:
     lighting: "The REAL light source here (daylight, lamp, screen glow). Underground scenes say so."
 
 voice:
+  # elevenlabs (needs ELEVENLABS_API_KEY) or ai84 (needs AI84_API_KEY).
   provider: elevenlabs
+  # AI84: python3 -m mdk voices --search "deep narrator" lists voice IDs.
   # ElevenLabs: Voices, pick or design a voice, copy its Voice ID. Never name a real
   # person when designing a voice; describe the qualities (gravelly, warm, Western drawl).
   voice_id: "REPLACE_WITH_YOUR_ELEVENLABS_VOICE_ID"
@@ -81,5 +83,6 @@ production:
   max_rerolls: 2
   max_slowdown: 1.25
   elevenlabs_usd_per_1k_chars: 0.30
+  ai84_usd_per_1m_credits: 6.0
   output_width: 1080
   output_height: 1920

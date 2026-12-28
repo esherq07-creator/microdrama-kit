@@ -7,8 +7,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import env, http, openrouter, timing, yamlish
-from .bible import BIBLE_FILE, PLACEHOLDER_VOICE, PRODUCTION_DEFAULTS, Bible, BibleError
+from . import ai84, env, http, openrouter, timing, yamlish
+from .bible import BIBLE_FILE, PLACEHOLDER_VOICE, PRODUCTION_DEFAULTS, VOICE_DEFAULTS, Bible, BibleError
 from .cost import Estimate, video_clip_cost
 from .pipeline import Episode, Halt, load_board_for_dry_run
 
@@ -191,6 +191,45 @@ def cmd_models(args) -> None:
                 print(f"  {m['id']}")
 
 
+def cmd_voices(args) -> None:
+    acct = ai84.account()
+    print(f"AI84 key works. Credits left: {acct.get('credits', 0):,}"
+          + ("" if acct.get("hasPaid") else "  (API voiceovers need purchased credits)"))
+    found = ai84.voices(args.search, args.language, args.gender, args.limit)
+    for v in found:
+        print(f"  {v.get('voice_id', '?'):<24} {v.get('name', '?')}  "
+              f"({', '.join(str(v[k]) for k in ('gender', 'language') if v.get(k))})")
+    print("Put the ID in voice.voice_id in the show bible, or pass it to speak --voice." if found else "No voices matched.")
+
+
+def cmd_speak(args) -> None:
+    source = Path(args.script)
+    if not source.is_file():
+        raise Halt(f"no such file: {source}")
+    out = Path(args.out) if args.out else source.with_suffix(".mp3")
+    if out.suffix.lower() != ".mp3":
+        raise Halt("--out must end in .mp3")
+    if out.exists() and not args.force:
+        raise Halt(f"{out} already exists. Use --force to replace it, or --out for another name.")
+    text = source.read_text(encoding="utf-8-sig").strip()
+    voice = {**VOICE_DEFAULTS, "voice_id": args.voice, "model_id": args.model}
+    ai84.request_body(text, voice)   # catches empty or oversized text before any cost is shown
+    usd, basis = ai84.cost_usd(len(text), args.model, PRODUCTION_DEFAULTS["ai84_usd_per_1m_credits"])
+    print(f"AI84 {args.model} voiceover: about ${usd:.4f}, {basis}")
+    if args.dry_run:
+        print("dry run: nothing was sent and nothing was spent")
+        return
+    if args.max_spend is not None and usd > args.max_spend:
+        raise Halt(f"stopped: about ${usd:.4f} is over --max-spend ${args.max_spend:.2f}")
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise Halt("needs --yes to approve the spend when not run interactively")
+        if input("Make this voiceover? [y/N] ").strip().lower() not in ("y", "yes"):
+            raise Halt("stopped: spend not approved")
+    srt = ai84.synthesize(text, voice, out, usd)
+    print(f"wrote {out}" + (f" and {out.with_suffix('.srt')}" if srt else " (AI84 sent no subtitles)"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="mdk", description="Micro-drama kit: animated vertical shorts, one episode at a time.")
     common = argparse.ArgumentParser(add_help=False)
@@ -266,6 +305,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("rule")
     p.set_defaults(func=cmd_learn)
 
+    p = sub.add_parser("voices", help="check your AI84 key and list voices with their IDs (free)", parents=[common])
+    p.add_argument("--search", default="", help="words in the voice's name or labels")
+    p.add_argument("--language", default="", help="language code, e.g. en")
+    p.add_argument("--gender", default="", choices=["male", "female", "neutral"])
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(func=cmd_voices)
+
+    p = sub.add_parser("speak", help="turn any text file into an AI84 voiceover (MP3 + SRT), no series needed",
+                       parents=[common])
+    p.add_argument("script", help="a plain text file")
+    p.add_argument("--voice", required=True, help="voice ID (see: python3 -m mdk voices)")
+    p.add_argument("--model", default="eleven_v4")
+    p.add_argument("--out", help="output .mp3 (default: next to the script)")
+    p.add_argument("--force", action="store_true", help="replace an existing voiceover")
+    p.set_defaults(func=cmd_speak)
+
     p = sub.add_parser("models", help="list current OpenRouter video and image models with prices (free)", parents=[common])
     p.add_argument("kind", nargs="?", default="all", choices=["all", "video", "image"])
     p.set_defaults(func=cmd_models)
@@ -280,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args.func(args)
         return 0
-    except (Halt, BibleError) as e:
+    except (Halt, BibleError, ai84.Ai84Error) as e:
         print(f"\n{e}", file=sys.stderr)
         return 2
     except http.PaidCallBlocked as e:

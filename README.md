@@ -23,6 +23,7 @@ with it: generate the references with `refs` (or bring your own) and pick a voic
 - **An OpenRouter key** for text, stills and video ([openrouter.ai/keys](https://openrouter.ai/keys)).
   Or the **Higgsfield CLI** for stills and video (experimental, see below).
 - **An ElevenLabs key** for narration ([elevenlabs.io](https://elevenlabs.io)), and a voice you pick or design there.
+  Or an **AI84 key** ([ai84.pro](https://ai84.pro/app/api-document)), see [Voiceovers with AI84](#voiceovers-with-ai84).
 
 That is all.
 
@@ -73,6 +74,8 @@ without asking (for scripts and agents). `--dry-run` makes zero paid calls.
 | `assemble SERIES E01` | ffmpeg: clips timed to the narration, 9:16, loudness-normalized, captions | free |
 | `run SERIES E01` | All of the above in order, skipping steps whose outputs exist | sum |
 | `estimate SERIES E01` | Remaining spend for the episode | free |
+| `voices --search "..."` | Check your AI84 key and list voice IDs | free |
+| `speak FILE --voice ID` | Any text file to an AI84 voiceover (MP3 + SRT), no series needed | per character |
 | `learn SERIES --stage image "rule"` | Add a rule every future prompt and review follows | free |
 | `models [video\|image]` | Current OpenRouter models that fit, with prices | free |
 
@@ -176,6 +179,23 @@ Narration tips: about 140 spoken words fits under 60 seconds. One to three audio
 per line, plain words in brackets. Ellipses for pauses. Lines describe what is on screen
 or the narrator's reflection, never dialogue the viewer cannot see. Listen to the take
 once: if a tag word got spoken aloud, simplify that tag and run `voice` again.
+
+## Voiceovers with AI84
+
+[AI84.pro](https://ai84.pro) is an independent service that offers ElevenLabs voices on
+its own credits. Put `AI84_API_KEY` in `.env`, then:
+
+```bash
+python3 -m mdk voices --search "deep"                 # free: checks the key, lists voice IDs
+python3 -m mdk speak script.txt --voice VOICE_ID      # any text file to script.mp3 + script.srt
+```
+
+For episodes, set `voice.provider: ai84` and `voice.voice_id` in the show bible; every
+other command stays the same. Shots are timed from AI84's subtitle file, or from real
+pauses in the audio if the subtitles do not match the script. AI84 takes the credits when
+a job starts, so an interrupted run picks the same job up instead of paying again.
+
+This was built from AI84's API documentation and has **not been through a paid run yet**.
 
 ## Captions
 

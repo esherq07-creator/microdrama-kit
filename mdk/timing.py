@@ -1,8 +1,8 @@
 """Shot timing math. Pure functions, all unit-tested.
 
 The narration is ONE continuous take. Each shot's on-screen time is the slice of that
-take its narration occupies. We get the slices from ElevenLabs character timestamps
-when available, otherwise from real silences in the audio (never from a guess based on
+take its narration occupies. We get the slices from ElevenLabs character timestamps or
+AI84 subtitle cues when available, otherwise from real silences in the audio (never from a guess based on
 character counts alone).
 """
 from __future__ import annotations
@@ -64,6 +64,72 @@ def blocks_from_alignment(alignment: dict, lines: list[str], total: float) -> li
         this_start_idx = offsets[i]
         cut = (ends[prev_end_idx] + starts[this_start_idx]) / 2
         cuts.append(max(cut, cuts[-1]))
+    cuts.append(total)
+    return [round(b - a, 3) for a, b in zip(cuts, cuts[1:])]
+
+
+_SRT_TIME = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d{1,3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{1,3})")
+
+
+def parse_srt(srt: str) -> list[tuple[float, float, str]]:
+    """SRT cues as (start, end, text). Blocks without a time line are ignored."""
+    def seconds(h, m, s, ms):
+        return int(h) * 3600 + int(m) * 60 + int(s) + int(ms.ljust(3, "0")) / 1000
+    cues = []
+    for block in re.split(r"\n\s*\n", srt.replace("\r\n", "\n").strip()):
+        m = _SRT_TIME.search(block)
+        if m:
+            g = m.groups()
+            cues.append((seconds(*g[:4]), seconds(*g[4:]), " ".join(block[m.end():].split())))
+    return cues
+
+
+def _letters(text: str) -> str:
+    return "".join(c for c in TAG_RE.sub("", text).lower() if c.isalnum())
+
+
+def blocks_from_srt(cues: list[tuple[float, float, str]], lines: list[str], total: float,
+                    silences: list[tuple[float, float]] = (), snap: float = 0.6) -> list[float] | None:
+    """Per-shot durations from subtitle cues.
+
+    A shot change between two cues is cut midway between them. One that falls inside a
+    cue is placed by how far through the cue's letters it is, then moved to the nearest
+    real pause within `snap` seconds. Returns None if the cues do not say what we sent,
+    so the caller falls back to silence detection.
+    """
+    spans = []                                    # (cue index, char) for the joined cue text
+    for i, (_, _, text) in enumerate(cues):
+        spans += [(i, c) for c in text + " "]
+    joined = "".join(c for _, c in spans)
+    tagged = {k for m in TAG_RE.finditer(joined) for k in range(*m.span())}   # a tag may span cues
+    owners, said = [], ""
+    for k, (i, c) in enumerate(spans):
+        if k not in tagged and c.isalnum():
+            for low in c.lower():
+                if low.isalnum():
+                    owners.append(i)
+                    said += low
+    wanted = [_letters(x) for x in lines]
+    if not said or said != "".join(wanted) or not all(wanted):
+        return None
+    first, count = {}, {}
+    for pos, i in enumerate(owners):
+        first.setdefault(i, pos)
+        count[i] = count.get(i, 0) + 1
+    mids = [(a + b) / 2 for a, b in silences]
+    cuts, pos = [0.0], 0
+    for w in wanted[:-1]:
+        pos += len(w)
+        before, after = owners[pos - 1], owners[pos]
+        if before != after:
+            cut = (cues[before][1] + cues[after][0]) / 2
+        else:
+            start, end, _ = cues[after]
+            cut = start + (end - start) * (pos - first[after]) / count[after]
+            near = min(mids, key=lambda m: abs(m - cut), default=None)
+            if near is not None and abs(near - cut) <= snap:
+                cut = near
+        cuts.append(min(total, max(cut, cuts[-1])))
     cuts.append(total)
     return [round(b - a, 3) for a, b in zip(cuts, cuts[1:])]
 
