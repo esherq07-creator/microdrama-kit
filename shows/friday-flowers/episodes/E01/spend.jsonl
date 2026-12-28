@@ -40,3 +40,4 @@
 {"ts": 1798487125.6, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487026-9kAMUkfRh78VWIbb2qN8: actual 0.12"}
 {"ts": 1798487141.7, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487031-47gS3h2qUAKsGqAGKf6h: actual 0.12"}
 {"ts": 1798487157.7, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487037-W0EhoIvtcNVysXe6aViy: actual 0.18"}
+{"ts": 1798487628.3, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.03883, "estimated": false, "detail": ""}
