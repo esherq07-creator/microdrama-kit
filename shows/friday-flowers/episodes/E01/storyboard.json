@@ -1,0 +1,111 @@
+{
+  "episode": "E01",
+  "title": "E01 - \"White Tulips\"",
+  "shots": [
+    {
+      "id": "01",
+      "visual": "Inside the cozy flower shop, Clara holds a bouquet of white tulips wrapped in brown paper with a pale blue ribbon, looking down at it with a shy, puzzled smile.",
+      "location": "flower_shop",
+      "characters": [
+        {
+          "id": "clara",
+          "era": "present"
+        }
+      ],
+      "camera": "slow push-in from medium to close-up",
+      "motion": "Clara turns the bouquet gently in her hands, rain streams down the window behind her",
+      "narration": "[soft] Every Friday for one whole year... [curious] someone has ordered flowers. For me.",
+      "speaks": false
+    },
+    {
+      "id": "02",
+      "visual": "Clara stands alone behind the wooden counter surrounded by buckets of flowers, rain on the shop window, the street grey outside.",
+      "location": "flower_shop",
+      "characters": [
+        {
+          "id": "clara",
+          "era": "present"
+        }
+      ],
+      "camera": "locked-off wide shot",
+      "motion": "Clara gazes at the bouquet in her hands, gently touches a petal and sighs, the fairy lights twinkle, rain runs down the window",
+      "narration": "[warm] I'm Clara. I sell flowers in a tiny shop in London. [wry] Nobody ever sends them to me.",
+      "speaks": false
+    },
+    {
+      "id": "03",
+      "visual": "Clara sits on the window seat of her attic flat, surrounded by dozens of bouquets of white tulips in jars and vases on every surface, wet rooftops through the window.",
+      "location": "flat",
+      "characters": [
+        {
+          "id": "clara",
+          "era": "present"
+        }
+      ],
+      "camera": "slow pull-back to reveal all the tulips",
+      "motion": "Clara hugs her knees and smiles to herself, the lamp glows",
+      "narration": "[amused] Fifty-two bouquets. No name. [quietly] Always white tulips.",
+      "speaks": false
+    },
+    {
+      "id": "04",
+      "visual": "Close-up of Clara at the window, holding a single white tulip to her chest, her fingers touching the tiny gold tulip charm on her necklace, her eyes far away.",
+      "location": "flat",
+      "characters": [
+        {
+          "id": "clara",
+          "era": "present"
+        }
+      ],
+      "camera": "locked-off close-up",
+      "motion": "Clara closes her eyes for a moment, rain runs down the glass",
+      "narration": "[wistful] Only one boy ever knew they were my favourite. [sad] And he left for New York ten years ago.",
+      "speaks": false
+    },
+    {
+      "id": "05",
+      "visual": "Clara stands just inside the glass shop door in the evening, peering out into the rainy cobbled street, where a tall man in a navy coat walks toward the shop under a black umbrella, his face hidden.",
+      "location": "flower_shop",
+      "characters": [
+        {
+          "id": "clara",
+          "era": "present"
+        }
+      ],
+      "camera": "almost still, very slow push-in toward the doorway",
+      "motion": "the man in the background walks slowly closer through the rain, his face stays hidden in shadow, Clara leans forward slightly and holds her breath",
+      "narration": "[nervous] So this Friday, I waited by the door. [breathless] And there he was.",
+      "speaks": false
+    },
+    {
+      "id": "06",
+      "visual": "Theo stands in the rain on the cobbled street outside the shop, lowering his black umbrella, holding white tulips in brown paper, smiling a nervous dimpled smile straight at camera.",
+      "location": "london_street",
+      "characters": [
+        {
+          "id": "theo",
+          "era": "present"
+        }
+      ],
+      "camera": "slow push-in to a medium close-up",
+      "motion": "rain falls on his curls and coat, he looks at the camera and his smile slowly grows, he lifts the bouquet a little; the umbrella stays closed at his side",
+      "narration": "[gasps] Theo. [emotional] My Theo.",
+      "speaks": false
+    },
+    {
+      "id": "07",
+      "visual": "Close-up of Theo's left hand holding the white tulips wrapped in brown paper and pale blue ribbon, a plain gold wedding band shining on his ring finger, raindrops on his skin.",
+      "location": "london_street",
+      "characters": [
+        {
+          "id": "theo",
+          "era": "present"
+        }
+      ],
+      "camera": "very slow push-in on the gold ring",
+      "motion": "raindrops fall on the paper, his fingers tighten around the bouquet",
+      "narration": "[heartbroken] Then I saw the ring on his finger. [whispering] So why was he bringing flowers to me?",
+      "speaks": false
+    }
+  ]
+}

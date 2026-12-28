@@ -1,0 +1,49 @@
+{"ts": 1798486448.0, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.03882, "estimated": false, "detail": ""}
+{"ts": 1798486468.4, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.038845, "estimated": false, "detail": ""}
+{"ts": 1798486550.6, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.038825, "estimated": false, "detail": ""}
+{"ts": 1798486551.2, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.038796, "estimated": false, "detail": ""}
+{"ts": 1798486644.0, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.039368, "estimated": false, "detail": ""}
+{"ts": 1798486653.5, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.039365, "estimated": false, "detail": ""}
+{"ts": 1798486663.1, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.03936, "estimated": false, "detail": ""}
+{"ts": 1798486672.0, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.039361, "estimated": false, "detail": ""}
+{"ts": 1798486682.3, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.03937, "estimated": false, "detail": ""}
+{"ts": 1798486690.7, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.039359, "estimated": false, "detail": ""}
+{"ts": 1798486699.7, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.03936, "estimated": false, "detail": ""}
+{"ts": 1798486712.1, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002276, "estimated": false, "detail": ""}
+{"ts": 1798486722.7, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.038992, "estimated": false, "detail": ""}
+{"ts": 1798486726.1, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002233, "estimated": false, "detail": ""}
+{"ts": 1798486728.9, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002305, "estimated": false, "detail": ""}
+{"ts": 1798486732.4, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002276, "estimated": false, "detail": ""}
+{"ts": 1798486735.3, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.001844, "estimated": false, "detail": ""}
+{"ts": 1798486745.4, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.038987, "estimated": false, "detail": ""}
+{"ts": 1798486747.7, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002181, "estimated": false, "detail": ""}
+{"ts": 1798486750.6, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002261, "estimated": false, "detail": ""}
+{"ts": 1798486761.7, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.038997, "estimated": false, "detail": ""}
+{"ts": 1798486764.7, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002238, "estimated": false, "detail": ""}
+{"ts": 1798486775.2, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.038997, "estimated": false, "detail": ""}
+{"ts": 1798486778.2, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002298, "estimated": false, "detail": ""}
+{"ts": 1798486781.2, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002097, "estimated": false, "detail": ""}
+{"ts": 1798486784.1, "provider": "openrouter", "kind": "text", "model": "google/gemini-3.5-flash-lite", "usd": 0.002098, "estimated": false, "detail": ""}
+{"ts": 1798486816.8, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.039001, "estimated": false, "detail": ""}
+{"ts": 1798486957.3, "provider": "ai84", "kind": "voice", "model": "eleven_v3", "usd": 0.0039, "estimated": true, "detail": "569 characters, 654 credits"}
+{"ts": 1798487004.8, "provider": "openrouter", "kind": "video", "model": "google/veo-3.1-lite", "usd": 0.18, "estimated": true, "detail": "job gen-vid-1798487003-5L330HLjrhPsF4WDOyCW: duration_seconds_without_audio_720p=0.03 USD/s"}
+{"ts": 1798487011.4, "provider": "openrouter", "kind": "video", "model": "google/veo-3.1-lite", "usd": 0.18, "estimated": true, "detail": "job gen-vid-1798487009-J90UzJbqWMqzwsHVZsUc: duration_seconds_without_audio_720p=0.03 USD/s"}
+{"ts": 1798487016.6, "provider": "openrouter", "kind": "video", "model": "google/veo-3.1-lite", "usd": 0.12, "estimated": true, "detail": "job gen-vid-1798487015-tV4FWkAN2bjKB1xd6grd: duration_seconds_without_audio_720p=0.03 USD/s"}
+{"ts": 1798487022.6, "provider": "openrouter", "kind": "video", "model": "google/veo-3.1-lite", "usd": 0.18, "estimated": true, "detail": "job gen-vid-1798487020-YqbMRkQLfIvKXGu0OyEP: duration_seconds_without_audio_720p=0.03 USD/s"}
+{"ts": 1798487027.6, "provider": "openrouter", "kind": "video", "model": "google/veo-3.1-lite", "usd": 0.12, "estimated": true, "detail": "job gen-vid-1798487026-9kAMUkfRh78VWIbb2qN8: duration_seconds_without_audio_720p=0.03 USD/s"}
+{"ts": 1798487033.2, "provider": "openrouter", "kind": "video", "model": "google/veo-3.1-lite", "usd": 0.12, "estimated": true, "detail": "job gen-vid-1798487031-47gS3h2qUAKsGqAGKf6h: duration_seconds_without_audio_720p=0.03 USD/s"}
+{"ts": 1798487039.6, "provider": "openrouter", "kind": "video", "model": "google/veo-3.1-lite", "usd": 0.18, "estimated": true, "detail": "job gen-vid-1798487037-W0EhoIvtcNVysXe6aViy: duration_seconds_without_audio_720p=0.03 USD/s"}
+{"ts": 1798487059.1, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487003-5L330HLjrhPsF4WDOyCW: actual 0.18"}
+{"ts": 1798487075.5, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487009-J90UzJbqWMqzwsHVZsUc: actual 0.18"}
+{"ts": 1798487093.5, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487015-tV4FWkAN2bjKB1xd6grd: actual 0.12"}
+{"ts": 1798487109.7, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487020-YqbMRkQLfIvKXGu0OyEP: actual 0.18"}
+{"ts": 1798487125.6, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487026-9kAMUkfRh78VWIbb2qN8: actual 0.12"}
+{"ts": 1798487141.7, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487031-47gS3h2qUAKsGqAGKf6h: actual 0.12"}
+{"ts": 1798487157.7, "provider": "openrouter", "kind": "video-adjust", "model": "google/veo-3.1-lite", "usd": 0.0, "estimated": false, "detail": "job gen-vid-1798487037-W0EhoIvtcNVysXe6aViy: actual 0.18"}
+{"ts": 1798487628.3, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.03883, "estimated": false, "detail": ""}
+{"ts": 1798488259.7, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.1178, "estimated": false, "detail": "3 realistic close-ups for the talking test (total from the account balance)"}
+{"ts": 1798488259.7, "provider": "openrouter", "kind": "video", "model": "heygen/avatar-iv", "usd": 0.24555, "estimated": false, "detail": "Theo talking test"}
+{"ts": 1798488259.7, "provider": "openrouter", "kind": "video", "model": "heygen/avatar-iv", "usd": 0.2703655, "estimated": false, "detail": "Clara talking test"}
+{"ts": 1798488389.0, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.039, "estimated": true, "detail": "new realistic Clara"}
+{"ts": 1798488488.0, "provider": "openrouter", "kind": "image", "model": "google/gemini-2.5-flash-image", "usd": 0.39, "estimated": true, "detail": "10 scene pictures for the talking episode"}
+{"ts": 1798490278.7, "provider": "openrouter", "kind": "video", "model": "heygen/avatar-iv + google/veo-3.1-lite", "usd": 1.3749, "estimated": false, "detail": "talking episode: 5 lip sync clips and 3 silent clips"}
