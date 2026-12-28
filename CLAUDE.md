@@ -19,7 +19,8 @@ This repo makes animated vertical micro-drama episodes. You drive it with
 ## Order of work for a new series
 
 1. `init shows/NAME` then either `bible shows/NAME --premise "..."` or fill
-   `show-bible.yaml` with the user. Get `voice.voice_id` from the user (ElevenLabs).
+   `show-bible.yaml` with the user. Get `voice.voice_id` from the user (ElevenLabs),
+   or with `voice.provider: ai84` find one with `python3 -m mdk voices --search "..."` (free).
 2. `refs shows/NAME`. Show the user every reference sheet. They can replace any with their own art.
 3. Write `episodes/E01/script.md` with the user. Structured format (`## Shot N` with
    `visual:` `location:` `characters:` `camera:` `motion:` `narration:`) is free to parse.
@@ -35,6 +36,11 @@ This repo makes animated vertical micro-drama episodes. You drive it with
 4. Gate: user approves (`approve`) or rejects shots (`reject SERIES EP 03 --note "what to change"`,
    then `stills` again, which edits that one still).
 5. `clips`, then watch them; `assemble`.
+
+## Voiceover only
+
+`python3 -m mdk speak FILE --voice ID` turns a text file into an MP3 and SRT through AI84.
+It is a paid step: show the `--dry-run` price first and add `--yes` only after they agree.
 
 ## When the user corrects something
 

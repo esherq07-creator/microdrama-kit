@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from mdk import cost, ffmpeg, http, review, storyboard, timing, validate, yamlish
+from mdk import ai84, cost, ffmpeg, http, review, storyboard, timing, validate, yamlish
 from mdk.bible import Bible, BibleError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -486,6 +486,158 @@ class SpendTests(unittest.TestCase):
             with self.assertRaises(Halt):
                 ep.guard(0.31, "one cent over")
             Episode(series, "E01").guard(100.0, "no cap set")
+
+
+class Ai84Tests(unittest.TestCase):
+    VOICE = {"voice_id": "v1", "model_id": "eleven_v3", "stability": 0.5, "similarity_boost": 0.75,
+             "use_speaker_boost": True}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name) / "vo" / "narration.mp3"
+        self.calls = []
+        self.job = {"status": "done", "task_id": "task-1", "transcriptUrl": "https://cdn.test/a.srt"}
+        for p in (mock.patch.dict("os.environ", {"AI84_API_KEY": "k"}), mock.patch("time.sleep"),
+                  mock.patch.object(http, "request", side_effect=self.fake), redirect_stdout(io.StringIO())):
+            p.__enter__()
+            self.addCleanup(p.__exit__, None, None, None)
+
+    def fake(self, method, url, **kw):
+        self.calls.append((method, url, kw))
+        if url.endswith("/v2/text-to-speech/async"):
+            return {"job_id": "job-1", "task_id": "task-1", "credit_cost": 9}
+        if "/async/job-1" in url:
+            if self.job is None:
+                raise http.HttpError(404, "Job not found", url)
+            return {"job": self.job}
+        return b"MP3" if url.endswith("/v1/task/task-1/audio") else b"1\n00:00:00,000 --> 00:00:01,000\nHi there\n"
+
+    def paid(self):
+        return [c for c in self.calls if c[2]["paid"]]
+
+    def test_request_download_and_key_handling(self):
+        srt = ai84.synthesize("Hi there", self.VOICE, self.out, 0.0)
+        self.assertIn("Hi there", srt)
+        self.assertEqual(self.out.read_bytes(), b"MP3")
+        self.assertTrue(self.out.with_suffix(".srt").is_file())
+        (_, _, create), = self.paid()
+        self.assertEqual(create["retries"], 0, "a failed create may already be charged")
+        self.assertEqual(create["body"]["voice_settings"],
+                         {"stability": 0.5, "similarity": 0.75, "speaker_boost": True})
+        for _, url, kw in self.calls:
+            self.assertTrue(url.startswith(ai84.BASE + "/"), "the key only goes to AI84")
+        self.assertFalse(self.out.with_suffix(".ai84-job.json").exists())
+
+    def test_interrupted_job_is_resumed_not_paid_twice(self):
+        self.job = {"status": "processing"}
+        with mock.patch.object(ai84, "WAIT_SECONDS", 0), self.assertRaises(ai84.Ai84Error):
+            ai84.synthesize("Hi there", self.VOICE, self.out, 0.0)
+        self.job = {"status": "done", "task_id": "task-1", "transcriptUrl": None}
+        self.assertIsNone(ai84.synthesize("Hi there", self.VOICE, self.out, 0.0))
+        self.assertEqual(len(self.paid()), 1)
+        ai84.synthesize("Different words", self.VOICE, self.out, 0.0)
+        self.assertEqual(len(self.paid()), 2)
+
+    def test_job_that_is_gone_is_forgotten(self):
+        self.job = None
+        with self.assertRaisesRegex(ai84.Ai84Error, "no longer has this job"):
+            ai84.synthesize("Hi there", self.VOICE, self.out, 0.0)
+        self.assertFalse(self.out.with_suffix(".ai84-job.json").exists())
+
+    def test_job_without_a_task_downloads_the_signed_link_without_the_key(self):
+        job = {"audioUrl": "https://cdn.test/a.mp3"}
+        self.assertTrue(ai84._download(job, "audio"))
+        self.assertNotIn("headers", self.calls[-1][2])
+        with self.assertRaises(ai84.Ai84Error):
+            ai84._download(job, "transcript")
+
+    def test_dropped_connection_on_create_warns_about_the_charge(self):
+        with mock.patch.object(http, "request", side_effect=TimeoutError("slow")), \
+                self.assertRaisesRegex(ai84.Ai84Error, "may have been charged"):
+            ai84.synthesize("Hi there", self.VOICE, self.out, 0.0)
+
+    def test_speak_never_overwrites_its_own_srt_source(self):
+        from contextlib import redirect_stderr
+        from mdk.cli import main
+        script = self.out.parent.parent / "s.srt"
+        script.write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n")
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["speak", str(script), "--voice", "v1", "--yes", "--force"]), 2)
+        self.assertEqual(self.calls, [])
+
+    def test_estimate_reads_the_live_envelope_and_falls_back(self):
+        with mock.patch.object(http, "request", return_value={"success": True, "data": {"cost": 1150}}):
+            self.assertEqual(ai84.cost_usd(1000, "eleven_v4", 6.0)[0], 0.0069)
+        with mock.patch.object(http, "request", side_effect=OSError):
+            self.assertIn("guess", ai84.cost_usd(1000, "eleven_v4", 6.0)[1])
+
+    def test_failed_job_is_forgotten(self):
+        self.job = {"status": "failed", "errorMessage": "voice gone"}
+        with self.assertRaisesRegex(ai84.Ai84Error, "voice gone"):
+            ai84.synthesize("Hi there", self.VOICE, self.out, 0.0)
+        self.assertFalse(self.out.with_suffix(".ai84-job.json").exists())
+
+    def test_speak_command_needs_approval_and_dry_run_is_free(self):
+        from contextlib import redirect_stderr
+        from mdk.cli import main
+        self.addCleanup(setattr, http, "_PAID_ALLOWED", True)
+        script = self.out.parent.parent / "s.txt"
+        script.write_text("Hi there")
+        base = ["speak", str(script), "--voice", "v1"]
+        with redirect_stderr(io.StringIO()), mock.patch("sys.stdin", io.StringIO()):
+            self.assertEqual(main(base), 2)
+            self.assertEqual(main(base + ["--dry-run"]), 0)
+            self.assertEqual(self.paid(), [])
+            self.assertEqual(main(base + ["--yes"]), 0)
+            self.assertEqual(main(base + ["--yes"]), 2, "must not overwrite")
+        self.assertEqual(len(self.paid()), 1)
+        self.assertEqual(script.with_suffix(".mp3").read_bytes(), b"MP3")
+
+    def test_episode_voice_uses_subtitles(self):
+        from mdk import spend
+        from mdk.pipeline import Episode
+        self.addCleanup(setattr, spend, "LEDGER", None)
+        series = self.out.parent.parent / "show"
+        series.mkdir()
+        text = (EXAMPLE / "show-bible.yaml").read_text()
+        (series / "show-bible.yaml").write_text(text.replace("provider: elevenlabs", "provider: ai84")
+                                                .replace("REPLACE_WITH_YOUR_ELEVENLABS_VOICE_ID", "v1"))
+        ep = Episode(series, "E01", yes=True)
+        ep._board = {"shots": [{"id": "01", "narration": "[soft] Hi"}, {"id": "02", "narration": "there"}]}
+        with mock.patch.object(ffmpeg, "duration", return_value=1.0), \
+                mock.patch.object(ffmpeg, "silences", return_value=""):
+            ep.step_voice()
+        self.assertEqual(ep.timings()["method"], "ai84-subtitles")
+        self.assertAlmostEqual(sum(ep.timings()["durations"].values()), 1.0)
+        self.assertEqual(list(spend.summary()), ["ai84 (estimated)"])
+
+    def test_unknown_provider_is_rejected(self):
+        text = (EXAMPLE / "show-bible.yaml").read_text().replace("provider: elevenlabs", "provider: ai48")
+        with self.assertRaisesRegex(BibleError, "voice.provider"):
+            Bible.from_text(text, EXAMPLE)
+
+
+class SrtTimingTests(unittest.TestCase):
+    LINES = ["[weary] Twenty years.", "Gone, in a night."]
+
+    def test_cut_between_cues_and_tag_split_over_cues(self):
+        srt = "1\r\n00:00:00,000 --> 00:00:01,000\r\n[very\r\n\r\n2\r\n00:00:01,000 --> 00:00:02,000\r\n" \
+              "weary] twenty years\r\n\r\n3\r\n00:00:03,000 --> 00:00:05,500\r\nGone in a night"
+        self.assertEqual(timing.blocks_from_srt(timing.parse_srt(srt), self.LINES, 6.0), [2.5, 3.5])
+
+    def test_cut_inside_a_cue_snaps_to_a_real_pause(self):
+        cues = [(0.0, 4.6, "Twenty years. Gone, in a night.")]
+        self.assertEqual(timing.blocks_from_srt(cues, self.LINES, 5.0), [2.2, 2.8])
+        self.assertEqual(timing.blocks_from_srt(cues, self.LINES, 5.0, [(2.4, 2.6), (4.0, 4.2)]), [2.5, 2.5])
+
+    def test_cut_between_cues_snaps_to_a_real_pause(self):
+        cues = [(0.0, 2.2, "Twenty years."), (2.2, 5.0, "Gone, in a night.")]
+        self.assertEqual(timing.blocks_from_srt(cues, self.LINES, 5.0, [(2.3, 2.7)]), [2.5, 2.5])
+
+    def test_mismatch_returns_none(self):
+        self.assertIsNone(timing.blocks_from_srt([(0, 4, "20 years. Gone, in a night.")], self.LINES, 5.0))
+        self.assertIsNone(timing.blocks_from_srt([], self.LINES, 5.0))
 
 
 class DryRunTests(unittest.TestCase):

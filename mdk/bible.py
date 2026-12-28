@@ -25,11 +25,15 @@ PRODUCTION_DEFAULTS = {
     "max_rerolls": 2,
     "max_slowdown": 1.25,
     "elevenlabs_usd_per_1k_chars": 0.30,
+    "ai84_usd_per_1m_credits": 6.0,        # their smallest pack; bigger packs cost less per credit
     "output_width": 1080,
     "output_height": 1920,
 }
 
+VOICE_PROVIDERS = ("elevenlabs", "ai84")
+
 VOICE_DEFAULTS = {
+    "provider": "elevenlabs",
     "model_id": "eleven_v3",
     "stability": 0.5,
     "similarity_boost": 0.75,
@@ -105,6 +109,8 @@ class Bible:
             problems.append("format.aspect_ratio must be 9:16 for vertical shorts")
         if not (10 <= float(fmt["max_seconds"]) <= 180):
             problems.append("format.max_seconds should be between 10 and 180")
+        if self.voice["provider"] not in VOICE_PROVIDERS:
+            problems.append(f"voice.provider must be one of {', '.join(VOICE_PROVIDERS)}")
         if problems:
             raise BibleError("show bible problems:\n  - " + "\n  - ".join(problems))
 
