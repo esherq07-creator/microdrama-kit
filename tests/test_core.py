@@ -631,6 +631,10 @@ class SrtTimingTests(unittest.TestCase):
         self.assertEqual(timing.blocks_from_srt(cues, self.LINES, 5.0), [2.2, 2.8])
         self.assertEqual(timing.blocks_from_srt(cues, self.LINES, 5.0, [(2.4, 2.6), (4.0, 4.2)]), [2.5, 2.5])
 
+    def test_cut_between_cues_snaps_to_a_real_pause(self):
+        cues = [(0.0, 2.2, "Twenty years."), (2.2, 5.0, "Gone, in a night.")]
+        self.assertEqual(timing.blocks_from_srt(cues, self.LINES, 5.0, [(2.3, 2.7)]), [2.5, 2.5])
+
     def test_mismatch_returns_none(self):
         self.assertIsNone(timing.blocks_from_srt([(0, 4, "20 years. Gone, in a night.")], self.LINES, 5.0))
         self.assertIsNone(timing.blocks_from_srt([], self.LINES, 5.0))

@@ -195,7 +195,11 @@ other command stays the same. Shots are timed from AI84's subtitle file, or from
 pauses in the audio if the subtitles do not match the script. AI84 takes the credits when
 a job starts, so an interrupted run picks the same job up instead of paying again.
 
-This was built from AI84's API documentation and has **not been through a paid run yet**.
+In a cloud session where the key is saved as a network secret for `api.ai84.pro` (header
+`xi-api-key`), set `AI84_API_KEY` to any placeholder; the real key is added on the way out.
+
+`speak` has been through a paid run (51.6 seconds, charged exactly the estimate). A full
+episode with AI84 narration has not been made yet.
 
 ## Captions
 

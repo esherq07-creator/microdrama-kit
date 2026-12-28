@@ -92,9 +92,9 @@ def blocks_from_srt(cues: list[tuple[float, float, str]], lines: list[str], tota
                     silences: list[tuple[float, float]] = (), snap: float = 0.6) -> list[float] | None:
     """Per-shot durations from subtitle cues.
 
-    A shot change between two cues is cut midway between them. One that falls inside a
-    cue is placed by how far through the cue's letters it is, then moved to the nearest
-    real pause within `snap` seconds. Returns None if the cues do not say what we sent,
+    A shot change between two cues starts midway between them. One that falls inside a
+    cue is placed by how far through the cue's letters it is. Either is then moved to the
+    nearest real pause within `snap` seconds, because cue edges sit slightly off the pauses. Returns None if the cues do not say what we sent,
     so the caller falls back to silence detection.
     """
     spans = []                                    # (cue index, char) for the joined cue text
@@ -126,9 +126,9 @@ def blocks_from_srt(cues: list[tuple[float, float, str]], lines: list[str], tota
         else:
             start, end, _ = cues[after]
             cut = start + (end - start) * (pos - first[after]) / count[after]
-            near = min(mids, key=lambda m: abs(m - cut), default=None)
-            if near is not None and abs(near - cut) <= snap:
-                cut = near
+        near = min(mids, key=lambda m: abs(m - cut), default=None)
+        if near is not None and abs(near - cut) <= snap:
+            cut = near
         cuts.append(min(total, max(cut, cuts[-1])))
     cuts.append(total)
     return [round(b - a, 3) for a, b in zip(cuts, cuts[1:])]
