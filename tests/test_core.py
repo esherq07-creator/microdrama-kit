@@ -537,6 +537,12 @@ class Ai84Tests(unittest.TestCase):
         ai84.synthesize("Different words", self.VOICE, self.out, 0.0)
         self.assertEqual(len(self.paid()), 2)
 
+    def test_estimate_reads_the_live_envelope_and_falls_back(self):
+        with mock.patch.object(http, "request", return_value={"success": True, "data": {"cost": 1150}}):
+            self.assertEqual(ai84.cost_usd(1000, "eleven_v4", 6.0)[0], 0.0069)
+        with mock.patch.object(http, "request", side_effect=OSError):
+            self.assertIn("guess", ai84.cost_usd(1000, "eleven_v4", 6.0)[1])
+
     def test_failed_job_is_forgotten(self):
         self.job = {"status": "failed", "errorMessage": "voice gone"}
         with self.assertRaisesRegex(ai84.Ai84Error, "voice gone"):

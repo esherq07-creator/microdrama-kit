@@ -32,6 +32,14 @@ class Ai84Error(RuntimeError):
     pass
 
 
+def _unwrap(resp) -> dict:
+    """AI84's docs show flat responses, but the live estimate endpoint nests them in `data`.
+    Accept both, so a paid job's id is never missed over the envelope."""
+    if not isinstance(resp, dict):
+        return {}
+    return resp["data"] if isinstance(resp.get("data"), dict) else resp
+
+
 def _headers() -> dict:
     key = env.require("AI84_API_KEY", "Copy it from https://ai84.pro/app/api-document (needs purchased credits).")
     return {"xi-api-key": key, "Accept": "application/json"}
@@ -61,7 +69,7 @@ def estimate_credits(characters: int, model_id: str) -> int | None:
         resp = http.request("POST", f"{BASE}/v1/estimate-credit-cost", paid=False, timeout=10, retries=0, body={
             "serviceType": "tts", "provider": "elevenlabs", "baseAmount": characters,
             "options": {"model_id": model_id, "with_transcript": True}})
-        return int(resp["cost"])
+        return int(_unwrap(resp)["cost"])
     except (http.HttpError, urllib.error.URLError, OSError, KeyError, TypeError, ValueError):
         return None
 
@@ -69,7 +77,7 @@ def estimate_credits(characters: int, model_id: str) -> int | None:
 def cost_usd(characters: int, model_id: str, usd_per_1m_credits: float) -> tuple[float, str]:
     credits = estimate_credits(characters, model_id)
     if credits is None:
-        credits, source = characters, "guess: 1 credit per character, live price unavailable"
+        credits, source = -(-characters * 115 // 100), "guess: 1.15 credits per character, live price unavailable"
     else:
         source = "live AI84 price"
     return round(credits / 1e6 * usd_per_1m_credits, 4), \
@@ -87,13 +95,13 @@ def _get(path: str, *, raw: bool = False, again: str = ""):
 
 
 def account() -> dict:
-    return _get("/v1/credits")
+    return _unwrap(_get("/v1/credits"))
 
 
 def voices(search: str = "", language: str = "", gender: str = "", limit: int = 20) -> list[dict]:
     query = {k: v for k, v in {"search": search, "language": language, "gender": gender}.items() if v}
     query.update(page=0, page_size=max(1, min(100, limit)))
-    return _get(f"/v1/shared-voices?{urllib.parse.urlencode(query)}").get("voices") or []
+    return _unwrap(_get(f"/v1/shared-voices?{urllib.parse.urlencode(query)}")).get("voices") or []
 
 
 def _create(body: dict, usd: float) -> str:
@@ -109,7 +117,8 @@ def _create(body: dict, usd: float) -> str:
         if hint is None and e.status >= 500:
             hint = "Check https://ai84.pro/app for the job before running it again, so you do not pay twice."
         raise Ai84Error(f"AI84 did not start the voiceover. {hint or ''}\n{e}") from None
-    job_id = resp.get("job_id") if isinstance(resp, dict) else None
+    resp = _unwrap(resp)
+    job_id = resp.get("job_id")
     if not job_id:
         raise Ai84Error("AI84 returned no job_id. Check https://ai84.pro/app before running it again.")
     credits = resp.get("credit_cost")
@@ -125,7 +134,7 @@ def _wait(job_id: str) -> dict:
     path = f"/v2/text-to-speech/async/{urllib.parse.quote(job_id, safe='')}"
     deadline = time.monotonic() + WAIT_SECONDS
     while True:
-        job = _get(path, again=RESUME).get("job") or {}
+        job = _unwrap(_get(path, again=RESUME)).get("job") or {}
         if job.get("status") in ("done", "failed"):
             return job
         if time.monotonic() >= deadline:
